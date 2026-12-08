@@ -44,7 +44,7 @@ def gl_rid(g):
 def env():
     e = dict(os.environ)
     e.update(HUE_TEST="1", HUE_TEST_DIR=str(RUN), HUE_ADDON_DIR=str(ADDON), HUE_CONF=str(RUN / "hue.conf"),
-             HUE_LOG_FILE=str(RUN / "hue.log"), HUE_FLOW_BACKUP_DIR=str(RUN / "flow-backups"), HUED_PORT=str(HUED_PORT), HUE_LOCK_PORT=str(LOCK_PORT), LANGUAGE="en")
+             HUE_LOG_FILE=str(RUN / "hue.log"), HUE_ERROR_LOG_FILE=str(RUN / "hue-errors.log"), HUE_FLOW_BACKUP_DIR=str(RUN / "flow-backups"), HUED_PORT=str(HUED_PORT), HUE_LOCK_PORT=str(LOCK_PORT), LANGUAGE="en")
     if DOCKER_CCU:
         e["HUED_ADDRESS"] = "0.0.0.0"
     return e
@@ -1318,6 +1318,126 @@ class AddonTest(unittest.TestCase):
             self.stop_hued()
             write_conf("auto")
             self.start_hued()
+
+    # ------------------------------------------------------------------
+    # Health of the CCU, logs
+    def log_cgi(self, query):
+        e = env()
+        e.update(QUERY_STRING="sid=@x@&" + query, REQUEST_METHOD="GET")
+        p = subprocess.run([TCLSH, str(ADDON / "www" / "log.cgi")], capture_output=True, env=e, timeout=30)
+        head, _, payload = p.stdout.partition(b"\n\n")
+        self.assertIn(b"200 OK", head, p.stdout[:200])
+        return payload.decode()
+
+    def write_health(self, hmip_age, bidcos_age=None, prog_age=120):
+        now = int(time.time())
+        lines = [f"IF|HmIP-RF|1580|{now - hmip_age}"]
+        lines.append(f"IF|BidCos-RF|151|{now - bidcos_age}" if bidcos_age is not None else "IF|BidCos-RF|151|0")
+        lines.append(f"PRG|{now - prog_age}|Flur_Hue_Gedimmt")
+        (RUN / "ccu_health.txt").write_text("\n".join(lines) + "\n")
+
+    def test_70_ccu_health_ok(self):
+        """Devices that reported recently are fine; an interface that never reported is not checked."""
+        self.write_health(hmip_age=90)
+        try:
+            st, o = self.rest("GET", "ccu/health")
+            self.assertEqual(st, 200, o)
+            self.assertEqual(o["limit_minutes"], 60)
+            self.assertEqual([i["name"] for i in o["interfaces"]], ["HmIP-RF"])
+            self.assertFalse(o["interfaces"][0]["stale"])
+            self.assertEqual(o["interfaces"][0]["datapoints"], 1580)
+            self.assertTrue(80 <= o["interfaces"][0]["age"] <= 120)
+            self.assertEqual(o["program"]["name"], "Flur_Hue_Gedimmt")
+            self.assertIn("!hue:ccu:health", (RUN / "rega.log").read_text())
+        finally:
+            (RUN / "ccu_health.txt").unlink()
+
+    def test_71_ccu_health_stale(self):
+        """No report for longer than the limit (the morning after a firmware update): stale."""
+        self.write_health(hmip_age=4 * 3600, bidcos_age=60)
+        try:
+            st, o = self.rest("GET", "ccu/health")
+            self.assertEqual(st, 200, o)
+            by = {i["name"]: i for i in o["interfaces"]}
+            self.assertTrue(by["HmIP-RF"]["stale"])
+            self.assertFalse(by["BidCos-RF"]["stale"])
+        finally:
+            (RUN / "ccu_health.txt").unlink()
+
+    def test_72_ccu_health_limit_off(self):
+        """ccu_silence_minutes=0 turns the warning off; the setting is accepted by the config API."""
+        st, o = self.rest("PUT", "config/global", {"ccu_silence_minutes": 0})
+        self.assertEqual(st, 200, o)
+        self.write_health(hmip_age=4 * 3600)
+        try:
+            st, o = self.rest("GET", "ccu/health")
+            self.assertEqual(o["limit_minutes"], 0)
+            self.assertFalse(o["interfaces"][0]["stale"])
+            st, c = self.rest("GET", "config")
+            self.assertEqual(c["global"]["ccu_silence_minutes"], {"default": 60, "value": 0})
+        finally:
+            (RUN / "ccu_health.txt").unlink()
+            self.rest("PUT", "config/global", {"ccu_silence_minutes": 60})
+
+    def test_73_hued_warns_when_devices_fall_silent(self):
+        """hued writes one warning to the persistent error log, even with log_level=0, and one when they are back."""
+        errors = RUN / "hue-errors.log"
+        if errors.exists():
+            errors.unlink()
+        self.write_health(hmip_age=4 * 3600)
+        try:
+            self.hued_cmd("reload")
+            self.assertTrue(until(lambda: errors.exists() and "No HomeMatic device reported" in errors.read_text(), timeout=15),
+                            errors.read_text() if errors.exists() else "no error log")
+            self.assertEqual(errors.read_text().count("No HomeMatic device reported"), 1)
+            self.write_health(hmip_age=30)
+            self.hued_cmd("reload")
+            self.assertTrue(until(lambda: "HomeMatic devices report again" in errors.read_text(), timeout=15), errors.read_text())
+            # kind=errors in log.cgi shows exactly this file
+            self.assertIn("HomeMatic devices report again", self.log_cgi("kind=errors"))
+        finally:
+            (RUN / "ccu_health.txt").unlink()
+
+    def test_74_log_cgi_tail(self):
+        """lines=N returns the end of the log only; lines=0 everything."""
+        log = RUN / "hue.log"
+        keep = log.read_text() if log.exists() else ""
+        try:
+            log.write_text("".join(f"[4] [2026-12-08 10:00:00] [1] line {n}\n" for n in range(1, 1001)))
+            tail = self.log_cgi("lines=500")
+            self.assertEqual(len(tail.splitlines()), 500)
+            self.assertTrue(tail.splitlines()[0].endswith("line 501"))
+            self.assertTrue(tail.splitlines()[-1].endswith("line 1000"))
+            self.assertEqual(len(self.log_cgi("lines=0").splitlines()), 1000)
+            self.assertEqual(len(self.log_cgi("lines=0500").splitlines()), 500)
+        finally:
+            log.write_text(keep)
+
+    def test_75_error_log_without_log_level(self):
+        """Errors and warnings are kept in the error log regardless of log_level; repeats are skipped."""
+        errors = RUN / "hue-errors.log"
+        if errors.exists():
+            errors.unlink()
+        script = ('source [file join $::env(HUE_ADDON_DIR) lib hue.tcl]; set hue::log_level 0; '
+                  'hue::write_log 1 "Bridge gone"; hue::write_log 1 "Bridge gone"; hue::write_log 2 "Careful"; '
+                  'hue::write_log 3 "Just info"; hue::write_log 4 "Debug noise"')
+        p = subprocess.run([TCLSH], input=script, capture_output=True, text=True, env=env(), timeout=30)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        text = errors.read_text()
+        self.assertEqual(text.count("Bridge gone"), 1, text)
+        self.assertIn("[2]", text.splitlines()[-1])
+        self.assertNotIn("Just info", text)
+        self.assertNotIn("Debug noise", text)
+
+    def test_76_device_map_logged_on_change_only(self):
+        """The CUxD device map is read every 30 s, but only a change is logged."""
+        text = (RUN / "hue.log").read_text()
+        self.assertNotIn("Updating cuxd device map", text)
+        self.assertNotIn("get_cuxd_device_map:", text)
+        self.hued_cmd("reload")
+        time.sleep(1)
+        text = (RUN / "hue.log").read_text()
+        self.assertNotIn("get_cuxd_device_map:", text)
 
 
 if __name__ == "__main__":

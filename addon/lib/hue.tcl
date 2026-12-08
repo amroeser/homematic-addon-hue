@@ -44,6 +44,16 @@ namespace eval hue {
 	variable api_log_default "off"
 	variable api_log $api_log_default
 	variable max_log_size 1000000
+	# Errors and warnings also go to a small file outside /tmp: it survives a restart of the CCU
+	# and is written regardless of log_level. Repeats of the same message are skipped for a while.
+	variable error_log_file "/usr/local/etc/config/hue-errors.log"
+	variable max_error_log_size 100000
+	variable error_log_repeat_seconds 600
+	variable error_log_last_msg ""
+	variable error_log_last_time 0
+	# Diagnostics: warn when no HomeMatic device reported for this many minutes (0 = off)
+	variable ccu_silence_minutes_default 60
+	variable ccu_silence_minutes $ccu_silence_minutes_default
 	# api_connect_timeout in milliseconds, 0=default tcl behaviour
 	variable api_connect_timeout_default 0
 	variable api_connect_timeout $api_connect_timeout_default
@@ -101,6 +111,7 @@ namespace eval hue {
 	variable update_repo "amroeser/homematic-addon-hue"
 	if {[info exists ::env(HUE_CONF)]} { set ini_file $::env(HUE_CONF) }
 	if {[info exists ::env(HUE_LOG_FILE)]} { set log_file $::env(HUE_LOG_FILE) }
+	if {[info exists ::env(HUE_ERROR_LOG_FILE)]} { set error_log_file $::env(HUE_ERROR_LOG_FILE) }
 	if {[info exists ::env(HUED_PORT)]} { set hued_port $::env(HUED_PORT) }
 	if {[info exists ::env(HUED_ADDRESS)]} { set hued_address $::env(HUED_ADDRESS) }
 	if {[info exists ::env(HUE_LOCK_PORT)]} { set lock_start_port $::env(HUE_LOCK_PORT) }
@@ -179,24 +190,83 @@ proc ::hue::write_log {lvl msg {lock 1}} {
 			release_lock $lock_id_log_file
 		}
 	}
+	if {$lvl >= 1 && $lvl <= 2} {
+		catch { write_error_log $lvl $msg $lock }
+	}
 }
 
-proc ::hue::read_log {} {
-	variable log_file
-	if { ![file exist $log_file] } {
+# Errors (1) and warnings (2) in a persistent file, independent of log_level
+proc ::hue::write_error_log {lvl msg {lock 1}} {
+	variable error_log_file
+	variable max_error_log_size
+	variable error_log_repeat_seconds
+	variable error_log_last_msg
+	variable error_log_last_time
+	variable lock_id_log_file
+	set now [clock seconds]
+	# The same message again and again (bridge offline) would only wear the flash memory
+	if {[string equal $msg $error_log_last_msg] && $now - $error_log_last_time < $error_log_repeat_seconds} {
+		return
+	}
+	set error_log_last_msg $msg
+	set error_log_last_time $now
+	if {![file isdirectory [file dirname $error_log_file]]} { return }
+	if {$lock == 1} { acquire_lock $lock_id_log_file }
+	set rc [catch {
+		set fd [open $error_log_file "a"]
+		puts $fd "\[${lvl}\] \[[clock format $now -format {%Y-%m-%d %T}]\] \[[pid]\] ${msg}"
+		close $fd
+		if {[file size $error_log_file] > $max_error_log_size} {
+			set fd [open $error_log_file r]
+			seek $fd [expr {$max_error_log_size / 2}]
+			set data [read $fd]
+			close $fd
+			set data [string range $data [expr {[string first "\n" $data] + 1}] end]
+			set fd [open $error_log_file "w"]
+			puts -nonewline $fd $data
+			close $fd
+		}
+	} err]
+	if {$lock == 1} { release_lock $lock_id_log_file }
+	if {$rc} { error $err }
+}
+
+# Last lines of a text (all for max_lines <= 0)
+proc ::hue::tail_lines {data max_lines} {
+	if {$max_lines <= 0} { return $data }
+	set lines [split [string trimright $data "\n"] "\n"]
+	set n [llength $lines]
+	if {$n <= $max_lines} { return $data }
+	return "[join [lrange $lines [expr {$n - $max_lines}] [expr {$n - 1}]] "\n"]\n"
+}
+
+proc ::hue::read_file_text {path} {
+	if { ![file exist $path] } {
 		return ""
 	}
-	set fd [open $log_file "r"]
+	set fd [open $path "r"]
 	set data [read $fd]
 	close $fd
 	return $data
 }
 
+proc ::hue::read_log {{max_lines 0}} {
+	variable log_file
+	return [tail_lines [read_file_text $log_file] $max_lines]
+}
+
+proc ::hue::read_error_log {{max_lines 0}} {
+	variable error_log_file
+	return [tail_lines [read_file_text $error_log_file] $max_lines]
+}
+
 proc ::hue::truncate_log {} {
 	variable log_file
+	variable error_log_file
 	variable lock_id_log_file
 	acquire_lock $lock_id_log_file
 	close [open $log_file "w"]
+	if {[file exists $error_log_file]} { catch { close [open $error_log_file "w"] } }
 	release_lock $lock_id_log_file
 }
 
@@ -564,6 +634,14 @@ proc ::hue::get_debug_data {} {
 	}
 	append data "\n\n"
 	
+	append data "=== hue-errors.log ==============================================================\n"
+	if { [catch {
+		append data [read_error_log]
+	} errmsg] } {
+		append data "ERROR: ${errmsg} - ${::errorCode} - ${::errorInfo}"
+	}
+	append data "\n\n"
+	
 	append data "=== hued status =================================================================\n"
 	if { [catch {
 		append data [hue::hued_command "status"]
@@ -667,6 +745,7 @@ proc ::hue::global_config_keys {} {
 		scene_sysvars {bool {}}
 		shelly_sync {bool {}}
 		scene_switch_state {enum {scene room}}
+		ccu_silence_minutes {int {}}
 	}
 }
 
@@ -730,6 +809,7 @@ proc ::hue::read_global_config {} {
 	variable scene_sysvars
 	variable shelly_sync
 	variable scene_switch_state
+	variable ccu_silence_minutes
 	
 	write_log 4 "Reading global config"
 	acquire_lock $lock_id_ini_file
@@ -751,6 +831,7 @@ proc ::hue::read_global_config {} {
 		set scene_sysvars [expr { 0 + [::ini::value $ini "global" "scene_sysvars" $scene_sysvars] }]
 		set shelly_sync [expr { 0 + [::ini::value $ini "global" "shelly_sync" $shelly_sync] }]
 		set scene_switch_state [::ini::value $ini "global" "scene_switch_state" $scene_switch_state]
+		set ccu_silence_minutes [expr { 0 + [::ini::value $ini "global" "ccu_silence_minutes" $ccu_silence_minutes] }]
 	}
 	ini::close $ini
 	release_lock $lock_id_ini_file
@@ -789,6 +870,8 @@ proc ::hue::get_config_json {} {
 	variable shelly_sync
 	variable scene_switch_state_default
 	variable scene_switch_state
+	variable ccu_silence_minutes_default
+	variable ccu_silence_minutes
 	
 	set cuxd_version ""
 	catch { set cuxd_version [get_cuxd_version] }
@@ -812,6 +895,7 @@ proc ::hue::get_config_json {} {
 	append json "\"scene_sysvars\":\{\"default\":[json_bool $scene_sysvars_default],\"value\":[json_bool $scene_sysvars]\},"
 	append json "\"shelly_sync\":\{\"default\":[json_bool $shelly_sync_default],\"value\":[json_bool $shelly_sync]\},"
 	append json "\"scene_switch_state\":\{\"default\":\"${scene_switch_state_default}\",\"value\":\"${scene_switch_state}\"\},"
+	append json "\"ccu_silence_minutes\":\{\"default\":${ccu_silence_minutes_default},\"value\":${ccu_silence_minutes}\},"
 	append json "\"remove_transitiontime_when_turning_off\":\{\"default\":\"${remove_transitiontime_when_turning_off_default}\",\"value\":\"${remove_transitiontime_when_turning_off}\"\}"
 	append json "\},"
 	append json "\"bridges\":\["
@@ -1135,7 +1219,6 @@ proc ::hue::get_cuxd_device_map_cuxd_ps {} {
 			if { [string first "28 01" $data] == 0 || [string first "28 02" $data] == 0 || [string first "40 00" $data] == 0 } {
 				set device [string map {" " ""} $data]
 				set device "CUX${device}"
-				hue::write_log 4 "get_cuxd_device_map: device=${device}"
 			}
 		} elseif {$device != ""} {
 			set data [string tolower $data]
@@ -1144,7 +1227,6 @@ proc ::hue::get_cuxd_device_map_cuxd_ps {} {
 					set channel ":${channel}"
 				}
 				set dmap(${device}${channel}) "${bridge_id}_${obj}_${num}"
-				hue::write_log 4 "get_cuxd_device_map: device=${device}${channel} mapped=${bridge_id}_${obj}_${num}"
 			}
 		}
 		gets $fp data
@@ -1185,7 +1267,6 @@ proc ::hue::get_cuxd_device_details {} {
 					set scene ""
 					regexp {scene[:=]"?([^" ]+)} $command -> scene
 					lappend out [list $address $bridge_id $obj $num $scene]
-					hue::write_log 4 "get_cuxd_device_map: device=${address} mapped=${bridge_id}_${obj}_${num} scene=${scene}"
 				}
 			}
 		}
@@ -1851,6 +1932,90 @@ proc ::hue::delete_cuxd_device {id} {
 proc ::hue::sysvar_exists {name} {
 	array set res [rega_script "var s = dom.GetObject(\"${name}\"); if (s) { Write('1'); } else { Write('0'); }"]
 	return [expr {[info exists res(STDOUT)] && $res(STDOUT) == "1"}]
+}
+
+# ---------------------------------------------------------------------------
+# Health of the CCU around the addon
+# ---------------------------------------------------------------------------
+# Programs that switch Hue scenes are started by HomeMatic buttons and sensors. If the
+# radio interface of the CCU stops delivering (seen after firmware updates), the addon
+# itself works, but nothing calls it. The newest datapoint timestamp per interface shows
+# this. Virtual keys of the CCU (BidCoS-RF, HmIP-RCV-1) do not count: they only change
+# when a program presses them.
+proc ::hue::ccu_health_script {} {
+	return {!hue:ccu:health
+string id; object dp; string n; integer t;
+integer hip_n = 0; integer hip_t = 0; integer bid_n = 0; integer bid_t = 0;
+foreach(id, dom.GetObject(ID_DATAPOINTS).EnumUsedIDs()) {
+  dp = dom.GetObject(id);
+  if (dp) {
+    n = dp.Name();
+    if (n.StartsWith("HmIP-RF.") && (n.Find("HmIP-RCV-") < 0)) {
+      hip_n = hip_n + 1; t = dp.Timestamp().ToInteger(); if (t > hip_t) { hip_t = t; }
+    }
+    if (n.StartsWith("BidCos-RF.") && (n.Find("BidCoS-RF:") < 0)) {
+      bid_n = bid_n + 1; t = dp.Timestamp().ToInteger(); if (t > bid_t) { bid_t = t; }
+    }
+  }
+}
+WriteLine("IF|HmIP-RF|" # hip_n # "|" # hip_t);
+WriteLine("IF|BidCos-RF|" # bid_n # "|" # bid_t);
+integer pt = 0; string pn = ""; object p;
+foreach(id, dom.GetObject(ID_PROGRAMS).EnumUsedIDs()) {
+  p = dom.GetObject(id);
+  if (p) { t = p.ProgramLastExecuteTime().ToInteger(); if (t > pt) { pt = t; pn = p.Name(); } }
+}
+WriteLine("PRG|" # pt # "|" # pn);
+}
+}
+
+# Parse the output of ccu_health_script. Returns a list:
+#   now <seconds> limit <minutes> interfaces {{name datapoints newest age stale} ...} program {newest name}
+# An interface is stale when it reported before, but not within the limit.
+proc ::hue::ccu_health_parse {out {now ""}} {
+	variable ccu_silence_minutes
+	if {$now == ""} { set now [clock seconds] }
+	set limit $ccu_silence_minutes
+	set ifs [list]
+	set prog [list 0 ""]
+	foreach line [split $out "\n"] {
+		set line [string trim $line]
+		set f [split $line "|"]
+		if {[string equal [lindex $f 0] "IF"] && [llength $f] >= 4} {
+			set name [lindex $f 1]
+			set count [lindex $f 2]
+			set newest [lindex $f 3]
+			if {![string is integer -strict $count] || ![string is integer -strict $newest]} { continue }
+			# Interfaces without real devices are not checked
+			if {$count == 0 || $newest <= 0} { continue }
+			set age [expr {$now - $newest}]
+			if {$age < 0} { set age 0 }
+			set stale [expr {$limit > 0 && $age > $limit * 60}]
+			lappend ifs [list $name $count $newest $age $stale]
+		} elseif {[string equal [lindex $f 0] "PRG"] && [llength $f] >= 2} {
+			set t [lindex $f 1]
+			if {[string is integer -strict $t]} {
+				set prog [list $t [join [lrange $f 2 [expr {[llength $f] - 1}]] "|"]]
+			}
+		}
+	}
+	return [list now $now limit $limit interfaces $ifs program $prog]
+}
+
+proc ::hue::ccu_health {} {
+	array set res [rega_script [ccu_health_script]]
+	set out ""
+	if {[info exists res(STDOUT)]} { set out $res(STDOUT) }
+	return [ccu_health_parse $out]
+}
+
+# 1 if any interface is stale
+proc ::hue::ccu_health_stale {health} {
+	array set h $health
+	foreach i $h(interfaces) {
+		if {[lindex $i 4]} { return 1 }
+	}
+	return 0
 }
 
 # Create a system variable for a Hue sensor if it does not exist.

@@ -38,6 +38,10 @@ variable set_sysvars_reachable 1
 variable scheduled_update_time 0
 variable scheduled_update_cuxd_device_map_time 0
 variable update_cuxd_device_map_interval 30
+# Health of the CCU (radio interfaces), checked every few minutes
+variable scheduled_ccu_health_time 0
+variable ccu_health_interval 300
+variable ccu_health_stale -1
 variable forced_updates
 array set forced_updates {}
 # Last value written per system variable
@@ -100,18 +104,27 @@ proc update_sysvars_reachable {name reachable} {
 # CUxD device map
 # ---------------------------------------------------------------------------
 
+# Read every 30 seconds, written to the log only when it changed
 proc update_cuxd_device_map {} {
 	variable cuxd_device_map
 	variable cuxd_scene
-	hue::write_log 4 "Updating cuxd device map"
 	if { [catch {
 		set details [hue::get_cuxd_device_details]
+		set before [array get cuxd_device_map]
+		set before_scenes [array get cuxd_scene]
 		hue::v2::aunset cuxd_device_map *
 		hue::v2::aunset cuxd_scene *
 		foreach d $details {
 			foreach {address b t i scene} $d break
 			set cuxd_device_map($address) "${b}_${t}_${i}"
 			if {$scene != ""} { set cuxd_scene($address) $scene }
+		}
+		if {![same_array $before [array get cuxd_device_map]] || ![same_array $before_scenes [array get cuxd_scene]]} {
+			hue::write_log 3 "CUxD device map changed: [llength $details] devices"
+			foreach d $details {
+				foreach {address b t i scene} $d break
+				hue::write_log 4 "CUxD device ${address} -> ${b} ${t} ${i}[expr {$scene != "" ? " scene ${scene}" : ""}]"
+			}
 		}
 	} errmsg] } {
 		hue::write_log 1 "Failed to get cuxd device map: ${errmsg} - ${::errorCode} - ${::errorInfo}"
@@ -311,14 +324,46 @@ proc set_scheduled_update {time} {
 	}
 }
 
+# Warn once when HomeMatic devices fall silent and once when they are back. The optional
+# system variable Hue_CCU_radio_ok (bool, created by the user) follows the state.
+proc check_ccu_health {} {
+	variable ccu_health_stale
+	if {$hue::ccu_silence_minutes <= 0} { return }
+	array set h [hue::ccu_health]
+	set stale [hue::ccu_health_stale [array get h]]
+	if {$stale != $ccu_health_stale} {
+		set names [list]
+		foreach i $h(interfaces) {
+			if {[lindex $i 4]} { lappend names "[lindex $i 0] ([expr {[lindex $i 3] / 60}] min)" }
+		}
+		if {$stale} {
+			hue::write_log 2 "No HomeMatic device reported for more than $h(limit) minutes: [join $names {, }]. Programs started by buttons and sensors do not run. A restart of the CCU often helps."
+		} elseif {$ccu_health_stale == 1} {
+			hue::write_log 2 "HomeMatic devices report again"
+		}
+		set ccu_health_stale $stale
+	}
+	if {[llength $h(interfaces)] > 0} {
+		update_sysvar_value "Hue_CCU_radio_ok" [expr {$stale ? "false" : "true"}]
+	}
+}
+
 proc check_update {} {
 	variable scheduled_update_time
 	variable scheduled_update_cuxd_device_map_time
 	variable update_cuxd_device_map_interval
+	variable scheduled_ccu_health_time
+	variable ccu_health_interval
 
 	if {[clock seconds] >= $scheduled_update_cuxd_device_map_time} {
 		update_cuxd_device_map
 		set scheduled_update_cuxd_device_map_time [expr {[clock seconds] + $update_cuxd_device_map_interval}]
+	}
+	if {[clock seconds] >= $scheduled_ccu_health_time} {
+		set scheduled_ccu_health_time [expr {[clock seconds] + $ccu_health_interval}]
+		if {[catch {check_ccu_health} err]} {
+			hue::write_log 3 "CCU health check failed: ${err}"
+		}
 	}
 
 	set bridge_ids [get_bridge_ids_from_map]
@@ -1143,6 +1188,8 @@ proc read_from_channel {channel} {
 			}
 			update_cuxd_device_map
 			load_extras
+			# A changed silence limit applies right away (the last state stays: "back again" is still logged)
+			set ::scheduled_ccu_health_time 0
 			set ::shelly_list_time 0
 			foreach k [array names ::scene_switch_last] { unset ::scene_switch_last($k) }
 			set_scheduled_update [clock seconds]

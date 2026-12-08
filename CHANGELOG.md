@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.2.0
+
+- Diagnose: prüft, ob sich die HomeMatic-Geräte noch bei der CCU melden (je Funk-Schnittstelle) und wann zuletzt ein Programm lief. Schweigen alle Geräte länger als 60 Minuten (einstellbar unter *Einstellungen → Erweitert*, 0 = aus), wird die Prüfung rot und *Diagnose* in der Navigation markiert. Hintergrund: Nach einem Firmware-Update kam vom Funk nichts mehr an, Programme liefen nicht, das Addon selbst meldete alles grün.
+- Der Hue-Dienst schreibt dazu einmal eine Warnung und einmal „wieder da“ ins Fehlerprotokoll und setzt die Systemvariable `Hue_CCU_radio_ok`, wenn du sie (als Logikwert) anlegst.
+- Diagnose: Der Hue-Dienst steht beim Laden auf „Wird geprüft …“ statt kurz auf „Läuft nicht“. Klappt die Abfrage nicht, heißt es „Status nicht abrufbar“.
+- Diagnose: Die Beispiel-Befehle nutzen eine Lampe und einen Raum, die es auf deiner Bridge gibt, statt fest `light 1`.
+- Protokoll: Fehler und Warnungen landen zusätzlich in `/usr/local/etc/config/hue-errors.log`, unabhängig von der Protokollstufe. Die Datei übersteht Neustarts, Wiederholungen derselben Meldung werden 10 Minuten lang übersprungen. In der Diagnose unter *Fehler und Warnungen*.
+- Protokoll: *Anzeigen* lädt nur die letzten 500 Zeilen, *Alles anzeigen* den Rest. Die CUxD-Gerätezuordnung schreibt nicht mehr alle 30 Sekunden 14 Zeilen, sondern nur bei einer Änderung.
+
 ## 4.1.9
 
 - Szenen: je Raum als Kacheln in den Farben ihrer Lampen, die aktive Szene ist markiert. Auch in den Raum-Details und bei der Szenenwahl im Ablauf-Editor.

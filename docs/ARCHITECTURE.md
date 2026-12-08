@@ -175,9 +175,26 @@ Wichtige Pfade:
 | `extras/…` | Lampen ohne Hue |
 | `test-command` | `hue.tcl` mit Argumenten ausführen (Diagnose) |
 | `hued/status\|restart` | Dienst |
+| `ccu/health` | Melden sich die HomeMatic-Geräte noch bei der CCU? Neueste Meldung je Schnittstelle, zuletzt gelaufenes Programm |
 | `update/check\|install` | Ein-Klick-Update |
 
 Jede Anfrage außer `login` prüft die Session gegen die CCU, siehe [SECURITY.md](../SECURITY.md#authentifizierung-der-addon-seite).
+
+### Zustand der CCU
+
+Programme, die Hue-Szenen schalten, starten über Taster und Sensoren. Liefert die Funk-Schnittstelle der CCU nichts mehr (beobachtet nach einem Firmware-Update), arbeitet das Addon einwandfrei, aber niemand ruft es auf. Deshalb prüft es auch die Umgebung:
+
+- `hue::ccu_health` liest per ReGa-Skript (`!hue:ccu:health`) je Schnittstelle (`HmIP-RF`, `BidCos-RF`) den neuesten Zeitstempel aller Datenpunkte. Virtuelle Tasten der CCU (`BidCoS-RF:`, `HmIP-RCV-`) zählen nicht, sie ändern sich nur, wenn ein Programm sie drückt. Schnittstellen, die sich nie gemeldet haben, werden nicht geprüft.
+- Ist die neueste Meldung älter als `ccu_silence_minutes` (Vorgabe 60, 0 = aus), gilt die Schnittstelle als still.
+- `hued` prüft alle 5 Minuten. Beim Wechsel schreibt er genau eine Warnung („No HomeMatic device reported …“) bzw. „HomeMatic devices report again“ und setzt die Systemvariable `Hue_CCU_radio_ok`, falls der Nutzer sie angelegt hat.
+- Die Diagnose zeigt den Zustand je Schnittstelle und das zuletzt gelaufene Programm, die Navigation markiert *Diagnose*, solange eine Schnittstelle still ist. Die Seite fragt höchstens alle 5 Minuten, weil das Skript über alle Datenpunkte läuft.
+
+### Protokolle
+
+- `write_log` schreibt nach `log_level` in `/tmp/hue-addon-log.txt` (höchstens 1 MB, danach wird das älteste Viertel verworfen). `/tmp` ist nach einem Neustart leer.
+- Fehler (1) und Warnungen (2) schreibt `write_error_log` zusätzlich und unabhängig von `log_level` nach `/usr/local/etc/config/hue-errors.log` (höchstens 100 kB). Dieselbe Meldung innerhalb von 10 Minuten wird nur einmal geschrieben, damit ein dauerhaft fehlender Bridge-Kontakt den Flash-Speicher nicht abnutzt.
+- `log.cgi?lines=N` liefert nur die letzten N Zeilen (die Diagnose zeigt 500), `log.cgi?kind=errors` das Fehlerprotokoll. Die Debug-Daten enthalten beide.
+- Die CUxD-Gerätezuordnung wird alle 30 Sekunden gelesen, protokolliert wird sie nur, wenn sie sich ändert.
 
 ## Konfiguration
 
@@ -190,6 +207,7 @@ eventstream=1
 https_verify=fingerprint  ; none | fingerprint | strict
 poll_state_interval=5
 log_level=4
+ccu_silence_minutes=60    ; Diagnose warnt nach so vielen Minuten ohne Gerätemeldung, 0 = aus
 
 [extras]
 ; Lampen ohne Hue je Raum und Szene
@@ -233,7 +251,8 @@ Pfade auf der CCU:
 | `/usr/local/etc/config/rc.d/hue` | Start und Stopp |
 | `/usr/local/etc/config/hue.conf.bak` | Sicherung der Einstellungen |
 | `/usr/local/etc/config/hue-flow-backups/` | Sicherungen geänderter Programme |
-| `/tmp/hue-addon-log.txt`, `/tmp/hue-install.log`, `/tmp/hue-update.log` | Protokolle |
+| `/tmp/hue-addon-log.txt`, `/tmp/hue-install.log`, `/tmp/hue-update.log` | Protokolle (gehen beim Neustart der CCU verloren) |
+| `/usr/local/etc/config/hue-errors.log` | Fehler und Warnungen, übersteht Neustarts, höchstens 100 kB |
 
 ## Build, Tests und Release
 
