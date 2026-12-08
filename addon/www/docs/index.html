@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Übersicht · Hue für HomeMatic</title>
+<meta name="description" content="Dokumentation des Addons „Hue für HomeMatic“: Philips Hue in CCU3, OpenCCU und RaspberryMatic.">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.js = "1";</script>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+	<button class="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">☰</button>
+	<a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>Hue für HomeMatic <span class="muted">Dokumentation</span></a>
+	<div class="search">
+		<input id="search" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" autocomplete="off">
+		<div id="results" class="results" role="listbox" hidden></div>
+	</div>
+	<span class="version">Version 4.2.0</span>
+</header>
+<div class="layout">
+<nav id="nav" class="nav" aria-label="Seiten">
+<p class="nav-head">Handbuch</p><ul>
+<li><a href="index.html" aria-current="page">Übersicht</a></li>
+<li><a href="installation.html">Installieren und einrichten</a></li>
+<li><a href="bedienung.html">Die Addon-Seite</a></li>
+<li><a href="homematic.html">In HomeMatic nutzen</a></li>
+<li><a href="befehle.html">Befehlsreferenz</a></li>
+<li><a href="einstellungen.html">Einstellungen</a></li>
+<li><a href="fehlersuche.html">Fehlersuche</a></li>
+</ul>
+<p class="nav-head">Technik</p><ul>
+<li><a href="architektur.html">Architektur</a></li>
+<li><a href="schnittstellen.html">Schnittstellen</a></li>
+<li><a href="ablaeufe.html">Abläufe: Datenmodell</a></li>
+<li><a href="entwicklung.html">Entwicklung und Release</a></li>
+<li><a href="sicherheit.html">Sicherheit</a></li>
+</ul>
+</nav>
+<main id="inhalt" class="content">
+<p class="crumb">Handbuch</p>
+<h1>Hue für HomeMatic</h1>
+<p class="lead">Das Addon verbindet Philips Hue mit deiner HomeMatic-Zentrale. Lampen, Räume und Szenen werden zu CUxD-Geräten, die du in Programmen nutzt wie jedes andere HomeMatic-Gerät. Änderungen aus der Hue-App kommen in Echtzeit zurück.</p>
+<div class="cards">
+<a class="card" href="installation.html"><b>Installieren und einrichten</b><span>Paket installieren, Bridge verbinden, Lampen übernehmen.</span></a>
+<a class="card" href="bedienung.html"><b>Die Addon-Seite</b><span>Räume, Szenen, Sensoren, Lampen ohne Hue und Abläufe.</span></a>
+<a class="card" href="homematic.html"><b>In HomeMatic nutzen</b><span>CUxD-Geräte, Programme, Szenen-Listen, Systemvariablen.</span></a>
+<a class="card" href="befehle.html"><b>Befehlsreferenz</b><span>Alle Befehle und Parameter von <code>hue.tcl</code>.</span></a>
+<a class="card" href="einstellungen.html"><b>Einstellungen</b><span>Jede Option mit Vorgabe und Wirkung.</span></a>
+<a class="card" href="fehlersuche.html"><b>Fehlersuche</b><span>Diagnose lesen, Protokolle, typische Probleme.</span></a>
+</div>
+<h2 id="so-haengt-alles-zusammen">So hängt alles zusammen<a class="anchor" href="#so-haengt-alles-zusammen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<figure class="diagram">
+<div class="flow">
+<div class="box"><b>Taster, Sensor, Zeit</b>HomeMatic-Geräte lösen Programme aus</div>
+<div class="arrow">startet</div>
+<div class="box"><b>CCU-Programm</b>WebUI oder Abläufe im Addon</div>
+<div class="arrow">schaltet</div>
+<div class="box"><b>CUxD-Gerät</b>Raum, Lampe oder Szenen-Taste</div>
+<div class="arrow">ruft auf</div>
+<div class="box hl"><b>Addon</b><code>hue.tcl</code> und der Hue-Dienst</div>
+<div class="arrow">HTTPS</div>
+<div class="box"><b>Hue Bridge</b>schaltet die Lampen</div>
+</div>
+<figcaption>Der Weg zurück läuft genauso: Schaltest du in der Hue-App, meldet die Bridge das sofort, und das Addon aktualisiert CUxD-Geräte und Systemvariablen.</figcaption>
+</figure>
+<p>Daraus folgt eine wichtige Regel für die Fehlersuche: Schalten Programme nicht, kann das Problem an jeder Stelle der Kette liegen, auch vor dem Addon. Die <a href="fehlersuche.html#die-diagnose-lesen">Diagnose</a> prüft deshalb auch, ob sich die HomeMatic-Geräte noch bei der CCU melden.</p>
+<h2 id="was-das-addon-kann">Was das Addon kann<a class="anchor" href="#was-das-addon-kann" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Bereich</th><th>Was es tut</th></tr></thead><tbody><tr><td><strong>Echtzeit</strong></td><td>Schaltest du in der Hue-App oder am Hue-Schalter, weiß HomeMatic es sofort (Event-Stream der API v2).</td></tr><tr><td><strong>Räume und Szenen</strong></td><td>Jeder Raum und jede Zone wird ein CUxD-Gerät. Szenen rufst du über Auswahllisten oder Szenen-Tasten auf, ohne Befehle zu tippen.</td></tr><tr><td><strong>Hue API v2</strong></td><td>HTTPS mit gepinntem Bridge-Schlüssel, Farbverläufe, Effekte, Sonnenaufgang. Alte Bridges laufen automatisch über API v1.</td></tr><tr><td><strong>Sensoren</strong></td><td>Bewegung, Helligkeit, Temperatur und Tasten von Hue-Geräten landen in Systemvariablen.</td></tr><tr><td><strong>Lampen ohne Hue</strong></td><td>Shellys und HomeMatic-Aktoren schalten mit ihrem Hue-Raum mit.</td></tr><tr><td><strong>Abläufe</strong></td><td>Alle CCU-Programme als Bild, mit Editor, Warnungen und Vorschau.</td></tr><tr><td><strong>Diagnose</strong></td><td>Dienst, Bridge, Echtzeit, Funk der CCU, Version, Protokolle und ein Testfeld für Befehle.</td></tr><tr><td><strong>Updates</strong></td><td>Mit einem Klick auf der Addon-Seite, mit Prüfsumme.</td></tr></tbody></table></div>
+<h2 id="fuer-wen-welche-seite">Für wen welche Seite<a class="anchor" href="#fuer-wen-welche-seite" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<ul><li><strong>Du richtest das Addon ein oder nutzt es:</strong> Lies die Seiten unter <em>Handbuch</em>, am besten in der Reihenfolge links.</li><li><strong>Du entwickelst am Addon oder willst genau wissen, wie es arbeitet:</strong> Unter <em>Technik</em> stehen <a href="architektur.html">Architektur</a>, <a href="schnittstellen.html">Schnittstellen</a>, das <a href="ablaeufe.html">Datenmodell der Abläufe</a>, <a href="entwicklung.html">Entwicklung und Release</a> und das <a href="sicherheit.html">Sicherheitsmodell</a>.</li></ul>
+<div class="callout tip"><span class="callout-label">Tipp</span><p>Die Suche oben findet jeden Abschnitt. Mit <kbd>/</kbd> springst du direkt hinein, Umlaute darfst du auch als „ae“, „oe“, „ue“ schreiben.</p></div>
+<h2 id="wo-diese-dokumentation-steht">Wo diese Dokumentation steht<a class="anchor" href="#wo-diese-dokumentation-steht" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<ul><li>online: <a href="https://amroeser.github.io/homematic-addon-hue/docs/" rel="noopener" target="_blank">amroeser.github.io/homematic-addon-hue/docs/</a></li><li>auf deiner CCU, auch ohne Internet: <em>Dokumentation</em> in der Navigation der Addon-Seite oder <code>http://&lt;ccu&gt;/addons/hue/docs/</code>. Sie passt dort immer zur installierten Version.</li></ul>
+<h2 id="hilfe-und-fehler-melden">Hilfe und Fehler melden<a class="anchor" href="#hilfe-und-fehler-melden" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<ul><li>Fragen und Fehler: <a href="https://github.com/amroeser/homematic-addon-hue/issues" rel="noopener" target="_blank">Issues auf GitHub</a>. Hänge die Debug-Daten aus der Diagnose an und entferne vorher <code>username</code> und <code>clientkey</code>.</li><li>Sicherheitslücken bitte nicht als Issue, sondern wie unter <a href="sicherheit.html#schwachstellen-melden">Sicherheit</a> beschrieben.</li><li>Was sich geändert hat, steht im <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/CHANGELOG.md" rel="noopener" target="_blank">Changelog</a>.</li></ul>
+<nav class="pager" aria-label="Weiter"><a class="next" href="installation.html"><span>Weiter</span>Installieren und einrichten</a></nav>
+<footer class="foot">
+	<p>Hue für HomeMatic 4.2.0 · GPL-3.0 · <a href="https://github.com/amroeser/homematic-addon-hue" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/docs/site/00-index.md" rel="noopener" target="_blank">Diese Seite bearbeiten</a></p>
+	<p class="muted">Philips Hue ist eine Marke von Signify. Dieses Projekt steht in keiner Verbindung zu Signify oder eQ-3.</p>
+</footer>
+</main>
+<aside class="toc" aria-label="Auf dieser Seite"><p class="toc-head">Auf dieser Seite</p><ul><li><a href="#so-haengt-alles-zusammen">So hängt alles zusammen</a></li><li><a href="#was-das-addon-kann">Was das Addon kann</a></li><li><a href="#fuer-wen-welche-seite">Für wen welche Seite</a></li><li><a href="#wo-diese-dokumentation-steht">Wo diese Dokumentation steht</a></li><li><a href="#hilfe-und-fehler-melden">Hilfe und Fehler melden</a></li></ul></aside>
+</div>
+<script src="search-index.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>

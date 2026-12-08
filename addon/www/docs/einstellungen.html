@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Einstellungen · Hue für HomeMatic</title>
+<meta name="description" content="Alle Einstellungen des Addons mit Vorgabe, Schlüssel in hue.conf und Wirkung.">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.js = "1";</script>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+	<button class="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">☰</button>
+	<a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>Hue für HomeMatic <span class="muted">Dokumentation</span></a>
+	<div class="search">
+		<input id="search" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" autocomplete="off">
+		<div id="results" class="results" role="listbox" hidden></div>
+	</div>
+	<span class="version">Version 4.2.0</span>
+</header>
+<div class="layout">
+<nav id="nav" class="nav" aria-label="Seiten">
+<p class="nav-head">Handbuch</p><ul>
+<li><a href="index.html">Übersicht</a></li>
+<li><a href="installation.html">Installieren und einrichten</a></li>
+<li><a href="bedienung.html">Die Addon-Seite</a></li>
+<li><a href="homematic.html">In HomeMatic nutzen</a></li>
+<li><a href="befehle.html">Befehlsreferenz</a></li>
+<li><a href="einstellungen.html" aria-current="page">Einstellungen</a></li>
+<li><a href="fehlersuche.html">Fehlersuche</a></li>
+</ul>
+<p class="nav-head">Technik</p><ul>
+<li><a href="architektur.html">Architektur</a></li>
+<li><a href="schnittstellen.html">Schnittstellen</a></li>
+<li><a href="ablaeufe.html">Abläufe: Datenmodell</a></li>
+<li><a href="entwicklung.html">Entwicklung und Release</a></li>
+<li><a href="sicherheit.html">Sicherheit</a></li>
+</ul>
+</nav>
+<main id="inhalt" class="content">
+<p class="crumb">Handbuch</p>
+<h1>Einstellungen</h1>
+<p>Alle Einstellungen gelten für alle Bridges. Änderungen werden mit <em>Speichern</em> in der Leiste unten übernommen, der Hue-Dienst liest sie sofort neu. Gespeichert wird in <code>/usr/local/addons/hue/etc/hue.conf</code>, Abschnitt <code>[global]</code> (Aufbau unter <a href="schnittstellen.html#konfigurationsdatei">Schnittstellen</a>).</p>
+<h2 id="bridges">Bridges<a class="anchor" href="#bridges" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Liste aller verbundenen Bridges mit Schnittstelle und Echtzeit-Status.</p>
+<div class="table"><table><thead><tr><th>Aktion</th><th>Wirkung</th></tr></thead><tbody><tr><td><strong>Bridge hinzufügen</strong></td><td>Weitere Bridge suchen und koppeln wie bei der <a href="installation.html#bridge-verbinden">Einrichtung</a></td></tr><tr><td><strong>Bearbeiten</strong></td><td>Name, IP-Adresse, Port (API v1) und App-Key ändern, oder die Bridge entfernen. CUxD-Geräte bleiben dabei bestehen, reagieren aber nicht mehr.</td></tr><tr><td><strong>Schlüssel neu einlesen</strong></td><td>Übernimmt den TLS-Schlüssel der Bridge neu. Nur nötig, wenn die Bridge ersetzt oder zurückgesetzt wurde und das Addon „TLS public key … changed“ meldet.</td></tr></tbody></table></div>
+<h2 id="verbindung">Verbindung<a class="anchor" href="#verbindung" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Einstellung</th><th>Vorgabe</th><th>Schlüssel</th><th>Wirkung</th></tr></thead><tbody><tr><td><strong>Schnittstelle</strong></td><td>Automatisch</td><td><code>api_version</code> = <code>auto</code>, <code>v2</code>, <code>v1</code></td><td>Automatisch nutzt API v2, wenn die Bridge sie kann. v1 erzwingen ist nur zur Fehlersuche sinnvoll.</td></tr><tr><td><strong>Echtzeit-Updates</strong></td><td>an</td><td><code>eventstream</code></td><td>Event-Stream der API v2: Änderungen aus der Hue-App erscheinen sofort in HomeMatic.</td></tr><tr><td><strong>Szenen als Systemvariablen</strong></td><td>aus</td><td><code>scene_sysvars</code></td><td>Je Raum und Zone eine Auswahlliste „Hue Szene &lt;Raum&gt;“, siehe <a href="homematic.html#szenen-in-programmen">Szenen in Programmen</a>.</td></tr><tr><td><strong>Szenen-Tasten zeigen ihre Szene</strong></td><td>an</td><td><code>scene_switch_state</code> = <code>scene</code>, <code>room</code></td><td>Eine Szenen-Taste steht nur auf „an“, solange ihre Szene aktiv ist. Aus: Sie zeigt den Zustand des Raums.</td></tr><tr><td><strong>Shelly-Zustand abgleichen</strong></td><td>an</td><td><code>shelly_sync</code></td><td>Liest alle 10 Sekunden Shellys hinter CUxD-Schaltern aus, siehe <a href="homematic.html#shelly-abgleich">Shelly-Abgleich</a>.</td></tr><tr><td><strong>Abfrageintervall</strong></td><td>5 s</td><td><code>poll_state_interval</code></td><td>Wie oft der Zustand abgefragt wird. Mit Echtzeit nur ein Sicherheitsnetz, dann höchstens alle 300 s.</td></tr><tr><td><strong>Bridge-Schlüssel prüfen</strong></td><td>an</td><td><code>https_verify</code> = <code>fingerprint</code>, <code>none</code>, <code>strict</code></td><td>Lehnt fremde Geräte ab, die sich als Bridge ausgeben. Details unter <a href="sicherheit.html#verbindung-zur-hue-bridge">Sicherheit</a>.</td></tr></tbody></table></div>
+<h2 id="verhalten">Verhalten<a class="anchor" href="#verhalten" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Einstellung</th><th>Vorgabe</th><th>Schlüssel</th><th>Wirkung</th></tr></thead><tbody><tr><td><strong>Nicht erreichbare Lampen</strong></td><td>Wie erreichbar</td><td><code>unreachable_update_mode</code> = <code>as_reachable</code>, <code>set_off</code>, <code>skip_update</code></td><td>Was das CUxD-Gerät zeigt, wenn die Bridge eine Lampe als nicht erreichbar meldet: den letzten Zustand, „aus“, oder es bleibt unverändert.</td></tr><tr><td><strong>Beim Einschalten volle Helligkeit</strong></td><td>aus</td><td><code>full_bri_when_turning_on</code></td><td>Einschalten setzt die Helligkeit auf 100 % statt der zuletzt genutzten.</td></tr><tr><td><strong>Helligkeit im RGB-Wert</strong></td><td>an</td><td><code>reflect_bri_in_rgb</code></td><td>Der RGB-Wert eines Farbgeräts enthält die Helligkeit.</td></tr><tr><td><strong>Ausschalten ohne Übergang</strong></td><td>Bei CUxD</td><td><code>remove_transitiontime_when_turning_off</code> = <code>cuxd</code>, <code>always</code>, <code>never</code></td><td>Lässt beim Ausschalten die Übergangszeit weg. Sonst setzt die Bridge die Helligkeit nach dem Ausblenden auf das Minimum.</td></tr></tbody></table></div>
+<h2 id="erweitert">Erweitert<a class="anchor" href="#erweitert" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Einstellung</th><th>Vorgabe</th><th>Schlüssel</th><th>Wirkung</th></tr></thead><tbody><tr><td><strong>Verbindungs-Timeout</strong></td><td>0</td><td><code>api_connect_timeout</code></td><td>Millisekunden für den Verbindungsaufbau zur Bridge, 0 = Standard</td></tr><tr><td><strong>Raumbefehle drosseln (API v1)</strong></td><td><code>5:1000,10:2000</code></td><td><code>group_throttling_settings</code></td><td>Format Anzahl:Millisekunden. Aus Version 3 übernommen. Der Hue-Dienst wertet den Wert in Version 4 derzeit nicht aus, er bleibt nur für ältere Konfigurationen erhalten.</td></tr><tr><td><strong>Protokoll</strong></td><td>Aus</td><td><code>log_level</code> = <code>0</code> bis <code>4</code></td><td>Aus, Fehler, Warnungen, Info, Debug. Fehler und Warnungen landen unabhängig davon im <a href="fehlersuche.html#protokolle">Fehlerprotokoll</a>.</td></tr><tr><td><strong>Warnung, wenn Geräte schweigen</strong></td><td>60</td><td><code>ccu_silence_minutes</code></td><td>Minuten ohne Meldung eines HomeMatic-Geräts, bis die Diagnose warnt. 0 = aus. Siehe <a href="fehlersuche.html#homematic-geraete-melden-sich-nicht">Fehlersuche</a>.</td></tr><tr><td><strong>API-Anfragen protokollieren</strong></td><td>Aus</td><td><code>api_log</code> = <code>off</code>, <code>command</code>, <code>status</code>, <code>all</code></td><td>Schreibt Anfragen an die Bridge ins Protokoll: Befehle, Abfragen oder alle. Nur zur Fehlersuche, das Protokoll wächst schnell.</td></tr></tbody></table></div>
+<div class="callout tip"><span class="callout-label">Tipp</span><p>Für die Fehlersuche <em>Protokoll</em> auf <em>Debug</em> stellen, das Problem nachstellen und danach wieder zurückstellen. Debug schreibt viel, und das Protokoll fasst höchstens 1 MB.</p></div>
+<nav class="pager" aria-label="Weiter"><a class="prev" href="befehle.html"><span>Zurück</span>Befehlsreferenz</a><a class="next" href="fehlersuche.html"><span>Weiter</span>Fehlersuche</a></nav>
+<footer class="foot">
+	<p>Hue für HomeMatic 4.2.0 · GPL-3.0 · <a href="https://github.com/amroeser/homematic-addon-hue" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/docs/site/05-einstellungen.md" rel="noopener" target="_blank">Diese Seite bearbeiten</a></p>
+	<p class="muted">Philips Hue ist eine Marke von Signify. Dieses Projekt steht in keiner Verbindung zu Signify oder eQ-3.</p>
+</footer>
+</main>
+<aside class="toc" aria-label="Auf dieser Seite"><p class="toc-head">Auf dieser Seite</p><ul><li><a href="#bridges">Bridges</a></li><li><a href="#verbindung">Verbindung</a></li><li><a href="#verhalten">Verhalten</a></li><li><a href="#erweitert">Erweitert</a></li></ul></aside>
+</div>
+<script src="search-index.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Die Addon-Seite · Hue für HomeMatic</title>
+<meta name="description" content="Räume, Lampen, Szenen, Sensoren, Lampen ohne Hue und Abläufe auf der Addon-Seite.">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.js = "1";</script>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+	<button class="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">☰</button>
+	<a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>Hue für HomeMatic <span class="muted">Dokumentation</span></a>
+	<div class="search">
+		<input id="search" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" autocomplete="off">
+		<div id="results" class="results" role="listbox" hidden></div>
+	</div>
+	<span class="version">Version 4.2.0</span>
+</header>
+<div class="layout">
+<nav id="nav" class="nav" aria-label="Seiten">
+<p class="nav-head">Handbuch</p><ul>
+<li><a href="index.html">Übersicht</a></li>
+<li><a href="installation.html">Installieren und einrichten</a></li>
+<li><a href="bedienung.html" aria-current="page">Die Addon-Seite</a></li>
+<li><a href="homematic.html">In HomeMatic nutzen</a></li>
+<li><a href="befehle.html">Befehlsreferenz</a></li>
+<li><a href="einstellungen.html">Einstellungen</a></li>
+<li><a href="fehlersuche.html">Fehlersuche</a></li>
+</ul>
+<p class="nav-head">Technik</p><ul>
+<li><a href="architektur.html">Architektur</a></li>
+<li><a href="schnittstellen.html">Schnittstellen</a></li>
+<li><a href="ablaeufe.html">Abläufe: Datenmodell</a></li>
+<li><a href="entwicklung.html">Entwicklung und Release</a></li>
+<li><a href="sicherheit.html">Sicherheit</a></li>
+</ul>
+</nav>
+<main id="inhalt" class="content">
+<p class="crumb">Handbuch</p>
+<h1>Die Addon-Seite</h1>
+<p>Die Addon-Seite erreichst du über <em>Einstellungen → Systemsteuerung → Zusatzsoftware → Philips Hue → Einstellen</em> oder direkt unter <code>http://&lt;ccu&gt;/addons/hue/</code>. Sie nutzt die Anmeldung der CCU. Hell und dunkel richten sich nach deinem Gerät, die Sprache wählst du unten links.</p>
+<div class="table"><table><thead><tr><th>Bereich</th><th>Wofür</th></tr></thead><tbody><tr><td><strong>Räume</strong></td><td>Lampen und Räume schalten, Szenen, HomeMatic-Geräte anlegen</td></tr><tr><td><strong>Sensoren</strong></td><td>Werte von Hue-Sensoren und -Tasten, Systemvariablen anlegen</td></tr><tr><td><strong>Abläufe</strong></td><td>Alle CCU-Programme als Bild, Editor</td></tr><tr><td><strong>Einstellungen</strong></td><td>Bridges, Verbindung, Verhalten, siehe <a href="einstellungen.html">Einstellungen</a></td></tr><tr><td><strong>Diagnose</strong></td><td>Zustand von Dienst, Bridge und CCU, Befehle testen, Protokolle, siehe <a href="fehlersuche.html">Fehlersuche</a></td></tr><tr><td><strong>Kurzanleitung</strong></td><td>Die Einführung vom ersten Start</td></tr></tbody></table></div>
+<p>Ein Ausrufezeichen an <em>Diagnose</em> bedeutet, dass etwas nicht stimmt. Eine Zahl an <em>Räume</em> zeigt, wie viele Räume, Zonen oder Lampen noch kein HomeMatic-Gerät haben.</p>
+<h2 id="raeume">Räume<a class="anchor" href="#raeume" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Die Seite zeigt jeden Raum mit seinen Lampen. Jede Lampe leuchtet in ihrer echten Farbe und Helligkeit, und zwar live. Antippen schaltet, <em>Alle an</em> und <em>Aus</em> schalten den ganzen Raum, <em>Alles aus</em> oben alle Lampen.</p>
+<p>Ein Raum mit dem Hinweis <em>In HomeMatic</em> hat schon ein CUxD-Gerät. Fehlen noch Geräte, bietet ein Hinweis oben an, sie mit einem Klick anzulegen.</p>
+<h3 id="details-einer-lampe-oder-eines-raums">Details einer Lampe oder eines Raums<a class="anchor" href="#details-einer-lampe-oder-eines-raums" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<p><em>Details</em> öffnet alles an einem Ort:</p>
+<ul><li><strong>Helligkeit, Weißton, Farbe</strong>, bei passenden Lampen auch <strong>Effekte</strong> (Kerze, Kaminfeuer, Funkeln, Prisma, Glitzern, Opal, Unterwasser, Kosmos, Sonnenstrahl, Zauber)</li><li><strong>Aktionen:</strong> <em>Blinken</em> und <em>Sonnenaufgang, 10 Minuten</em></li><li><strong>HomeMatic:</strong> das verbundene CUxD-Gerät oder <em>Zu HomeMatic hinzufügen</em> mit Gerätetyp und Namen (Typen unter <a href="homematic.html#cuxd-geraete">CUxD-Geräte</a>)</li><li><strong>Technische Angaben:</strong> IDs für API v1 und v2, die Bridge-ID und ein fertiger Befehl zum Kopieren, siehe <a href="befehle.html">Befehle</a></li></ul>
+<p>Bei Räumen kommen die Szenen, <em>Szenen als Tasten</em>, <em>Szenen in Programmen</em> und die <a href="#lampen-ohne-hue">Lampen ohne Hue</a> dazu.</p>
+<h2 id="szenen">Szenen<a class="anchor" href="#szenen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Unter jedem Raum stehen seine Szenen als Kacheln in den Farben ihrer Lampen. Die aktive Szene ist markiert, ein Klick ruft eine Szene auf. Szenen aus der Hue-App erscheinen automatisch.</p>
+<h3 id="neue-szene-aus-einer-vorlage">Neue Szene aus einer Vorlage<a class="anchor" href="#neue-szene-aus-einer-vorlage" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<p><em>Neue Szene</em> legt eine Szene direkt auf der Bridge an. Sie erscheint danach auch in der Hue-App, in den Szenen-Listen der CCU und im Ablauf-Editor.</p>
+<div class="table"><table><thead><tr><th>Gruppe</th><th>Vorlagen</th></tr></thead><tbody><tr><td><strong>Weißtöne</strong></td><td>Warmweiß, Gemütlich, Lesen, Konzentrieren, Tageslicht, Nachtlicht</td></tr><tr><td><strong>Farben</strong></td><td>Abendrot, Meeresblau, Waldlicht, Polarlicht, Lagerfeuer, Lavendel, Kino, Party</td></tr></tbody></table></div>
+<p>Name und Helligkeit sind änderbar. Farblampen bekommen die Farben reihum, weiße Lampen ein passendes Weiß. Gibt es im Raum schon eine Szene mit dem Namen, lehnt das Addon ab. Die Szenengalerie der Hue-App selbst ist über die Bridge nicht abrufbar. Benötigt API v2.</p>
+<h3 id="szenen-in-homematic">Szenen in HomeMatic<a class="anchor" href="#szenen-in-homematic" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<p>Zwei Wege bringen Szenen in Programme, beide ohne CUxD-Befehle:</p>
+<ul><li><strong>Szenen in Programmen:</strong> eine Systemvariable „Hue Szene &lt;Raum&gt;“ als Auswahlliste je Raum. Einschalten in den Raum-Details oder global unter <a href="einstellungen.html#verbindung">Einstellungen</a>. Details unter <a href="homematic.html#szenen-in-programmen">Szenen in Programmen</a>.</li><li><strong>Szenen als Tasten:</strong> eine CUxD-Taste je Szene, für Fernbedienungen und Wandtaster. Details unter <a href="homematic.html#szenen-tasten">Szenen-Tasten</a>.</li></ul>
+<h2 id="sensoren">Sensoren<a class="anchor" href="#sensoren" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Die Seite zeigt Bewegungsmelder, Helligkeit, Temperatur und Tasten deiner Hue-Geräte mit ihren aktuellen Werten. Neben jedem Wert steht, ob die passende Systemvariable schon existiert. <em>Fehlende Variablen anlegen</em> legt alle mit einem Klick an. Danach schreibt das Addon jeden neuen Wert sofort hinein. Namen und Typen stehen unter <a href="homematic.html#systemvariablen">Systemvariablen</a>.</p>
+<p>Mit einer Bridge Pro erscheinen zusätzlich die MotionAware-Bereiche: Die Lampen selbst erkennen dort Bewegung. Sensoren gibt es nur mit API v2.</p>
+<h2 id="lampen-ohne-hue">Lampen ohne Hue<a class="anchor" href="#lampen-ohne-hue" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Unter <em>Weitere Lampen</em> in den Details eines Raums ordnest du Lampen zu, die nicht von Hue sind: einen Shelly hinter einem CUxD-Schalter, eine HomeMatic-Steckdose oder einen HomeMatic-IP-Aktor. Sie erscheinen als Kacheln im Raum und schalten mit ihm.</p>
+<ul><li><strong>Vorschläge:</strong> Das Addon schlägt Geräte vor, deren CCU-Raum oder Name zum Hue-Raum passt.</li><li><strong>Je Lampe:</strong> <em>Mit dem Raum einschalten</em> und <em>Mit dem Raum ausschalten</em> getrennt. So geht auch „nur an“ oder „gar nicht“ (dann nur über Szenen oder von Hand).</li><li><strong>Je Raum:</strong> <em>Auch bei Hue-App und Hue-Schaltern</em>. Aus bedeutet: Sie folgen nur, wenn der Raum über HomeMatic geschaltet wird (Addon-Seite, CUxD-Raumgerät, Programm).</li><li><strong>Je Szene:</strong> an, aus oder unverändert.</li><li><strong>Einmalig nur Hue:</strong> in den Raum-Details <em>Nur die Hue-Lampen schalten: An / Aus</em>, im Befehl der Parameter <code>extras:false</code>.</li></ul>
+<p>Eine einzelne Hue-Lampe schaltet sie nie mit, nur der Raum. Geschaltet wird über die CCU, deine Geräte und Programme bleiben, wie sie sind. Benötigt API v2.</p>
+<h2 id="ablaeufe">Abläufe<a class="anchor" href="#ablaeufe" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p><em>Abläufe</em> zeigt alle CCU-Programme als Bild: Taste, Programm und was geschaltet wird, verbunden durch Linien. So siehst du auf einen Blick, welche Taste was schaltet.</p>
+<h3 id="der-editor">Der Editor<a class="anchor" href="#der-editor" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<p>Ein Klick öffnet einen Ablauf, <em>Neuer Ablauf</em> legt einen an:</p>
+<ul><li><strong>links die Auslöser:</strong> Taste (kurz, lang), Gerät, Systemvariable, Zeit</li><li><strong>in der Mitte die Bedingung:</strong> „nur prüfen“-Werte, Zeiträume, Tag und Nacht</li><li><strong>rechts die Aktionen</strong> für <em>Ja</em> und <em>Nein</em>, mit <em>Sonst, wenn</em> und Verzögerungen</li></ul>
+<p>Die <strong>Vorschau</strong> zeigt mit den aktuellen Werten, welcher Zweig jetzt liefe, ohne etwas zu schalten. <em>Jetzt ausführen</em> führt den Ablauf einmal wirklich aus. <em>Rückgängig</em> (auch <kbd>Strg</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd>) nimmt Änderungen vor dem Speichern zurück, frühere Fassungen lassen sich laden.</p>
+<h3 id="warnungen-und-tipps">Warnungen und Tipps<a class="anchor" href="#warnungen-und-tipps" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<p>Der Editor prüft schon beim Bearbeiten alle aktiven Programme gemeinsam:</p>
+<ul><li>dieselbe Taste in mehreren Programmen</li><li>widersprüchliche Aktionen für dieselbe Taste, etwa „an“ und „aus“, oder zweimal „umschalten“, das sich aufhebt</li><li>Tasten, die in der CCU zusätzlich direkt mit einem Aktor verknüpft sind</li><li>Programme ohne Auslöser</li></ul>
+<p>Tipps schlagen Vereinfachungen vor, zum Beispiel „umschalten“ statt „wenn aus, dann an, sonst aus“, und lassen sich mit einem Klick übernehmen.</p>
+<h3 id="was-beim-speichern-passiert">Was beim Speichern passiert<a class="anchor" href="#was-beim-speichern-passiert" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<p>Das Programm in der CCU bleibt die einzige Kopie. Du kannst also hier oder in der WebUI ändern. Wurde es inzwischen in der CCU geändert, warnt der Editor, statt zu überschreiben. Vor jeder Änderung sichert das Addon das Programm nach <code>/usr/local/etc/config/hue-flow-backups</code> (die letzten 40).</p>
+<div class="callout note"><span class="callout-label">Hinweis</span><p>Programme mit Skripten oder ungewöhnlich gemischtem „und“/„oder“ zeigt der Editor nur an. Ändern kannst du sie weiter in der WebUI unter <em>Programme</em>. Den technischen Aufbau beschreibt <a href="ablaeufe.html">Abläufe: Datenmodell</a>.</p></div>
+<h2 id="bridge-und-hue-konto">Bridge und Hue-Konto<a class="anchor" href="#bridge-und-hue-konto" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>In der Diagnose steht je Bridge ein Abschnitt <em>Bridge und Hue-Konto</em>:</p>
+<ul><li>ob die Bridge mit dem Internet und einem Hue-Konto verbunden und von unterwegs erreichbar ist</li><li><strong>Updates</strong> der Bridge und aller Geräte, mit einem Klick zu installieren oder automatisch zu einer festen Uhrzeit</li><li><strong>Apps mit Zugriff:</strong> jede App, die je mit der Bridge gekoppelt wurde, mit letzter Nutzung. Praktisch bei Mieter- oder Besitzerwechsel. Entfernen lassen sie sich nur im Hue-Konto.</li></ul>
+<nav class="pager" aria-label="Weiter"><a class="prev" href="installation.html"><span>Zurück</span>Installieren und einrichten</a><a class="next" href="homematic.html"><span>Weiter</span>In HomeMatic nutzen</a></nav>
+<footer class="foot">
+	<p>Hue für HomeMatic 4.2.0 · GPL-3.0 · <a href="https://github.com/amroeser/homematic-addon-hue" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/docs/site/02-bedienung.md" rel="noopener" target="_blank">Diese Seite bearbeiten</a></p>
+	<p class="muted">Philips Hue ist eine Marke von Signify. Dieses Projekt steht in keiner Verbindung zu Signify oder eQ-3.</p>
+</footer>
+</main>
+<aside class="toc" aria-label="Auf dieser Seite"><p class="toc-head">Auf dieser Seite</p><ul><li><a href="#raeume">Räume</a></li><li><a href="#szenen">Szenen</a></li><li><a href="#sensoren">Sensoren</a></li><li><a href="#lampen-ohne-hue">Lampen ohne Hue</a></li><li><a href="#ablaeufe">Abläufe</a></li><li><a href="#bridge-und-hue-konto">Bridge und Hue-Konto</a></li></ul></aside>
+</div>
+<script src="search-index.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schnittstellen · Hue für HomeMatic</title>
+<meta name="description" content="Protokoll von hued, REST-API der Addon-Seite, log.cgi, debug.cgi, update.cgi, Konfigurationsdatei und Pfade.">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.js = "1";</script>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+	<button class="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">☰</button>
+	<a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>Hue für HomeMatic <span class="muted">Dokumentation</span></a>
+	<div class="search">
+		<input id="search" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" autocomplete="off">
+		<div id="results" class="results" role="listbox" hidden></div>
+	</div>
+	<span class="version">Version 4.2.0</span>
+</header>
+<div class="layout">
+<nav id="nav" class="nav" aria-label="Seiten">
+<p class="nav-head">Handbuch</p><ul>
+<li><a href="index.html">Übersicht</a></li>
+<li><a href="installation.html">Installieren und einrichten</a></li>
+<li><a href="bedienung.html">Die Addon-Seite</a></li>
+<li><a href="homematic.html">In HomeMatic nutzen</a></li>
+<li><a href="befehle.html">Befehlsreferenz</a></li>
+<li><a href="einstellungen.html">Einstellungen</a></li>
+<li><a href="fehlersuche.html">Fehlersuche</a></li>
+</ul>
+<p class="nav-head">Technik</p><ul>
+<li><a href="architektur.html">Architektur</a></li>
+<li><a href="schnittstellen.html" aria-current="page">Schnittstellen</a></li>
+<li><a href="ablaeufe.html">Abläufe: Datenmodell</a></li>
+<li><a href="entwicklung.html">Entwicklung und Release</a></li>
+<li><a href="sicherheit.html">Sicherheit</a></li>
+</ul>
+</nav>
+<main id="inhalt" class="content">
+<p class="crumb">Technik</p>
+<h1>Schnittstellen</h1>
+<p>Alle Schnittstellen, über die die Teile des Addons miteinander und mit der CCU sprechen. Die REST-API ist für die Addon-Seite gebaut, nicht als öffentliche API: Pfade können sich zwischen Versionen ändern.</p>
+<h2 id="protokoll-des-hue-dienstes">Protokoll des Hue-Dienstes<a class="anchor" href="#protokoll-des-hue-dienstes" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p><code>hued</code> lauscht auf <code>127.0.0.1:1919</code> (<code>hued_address</code>, <code>hued_port</code> in <code>lib/hue.tcl</code>). Jede Verbindung trägt genau eine Zeile Text und erhält eine Antwort, danach wird sie geschlossen. <code>hue::hued_command</code> kapselt das.</p>
+<div class="table"><table><thead><tr><th>Befehl</th><th>Antwort</th></tr></thead><tbody><tr><td><code>object_action &lt;bridge&gt; &lt;light|group&gt; &lt;id&gt; &lt;params&gt;</code></td><td>Ergebnis des Befehls, bei API v2 als JSON mit <code>api</code>, <code>rid</code>, <code>body</code></td></tr><tr><td><code>object_state &lt;bridge&gt; &lt;typ&gt; &lt;id&gt;</code></td><td>Zustand aus dem Cache als Tcl-Liste</td></tr><tr><td><code>update_object_state &lt;bridge&gt; &lt;typ&gt; &lt;id&gt; [sek]</code></td><td>Zustand neu abgleichen, sofort oder nach <code>sek</code> Sekunden. Antwort ist eine leere Zeile.</td></tr><tr><td><code>objects &lt;bridge&gt;</code></td><td>Lampen, Räume, Szenen, Sensoren als JSON für die Addon-Seite</td></tr><tr><td><code>reload</code></td><td>Konfiguration neu lesen, Event-Streams neu aufbauen</td></tr><tr><td><code>reload_extras</code></td><td>Nur die Lampen ohne Hue neu lesen</td></tr><tr><td><code>status</code></td><td>Zustand des Dienstes als JSON für die Diagnose</td></tr></tbody></table></div>
+<p>Der Dienst nimmt Befehle ohne Authentifizierung an, aber nur von der CCU selbst. Siehe <a href="sicherheit.html#lokaler-dienst">Sicherheit</a>.</p>
+<h2 id="rest-api-der-addon-seite">REST-API der Addon-Seite<a class="anchor" href="#rest-api-der-addon-seite" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<pre><code>/addons/hue/rest.cgi?sid=@&lt;session&gt;@&amp;path=&lt;pfad&gt;[&amp;live=1]</code></pre>
+<p>Methoden <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>DELETE</code>, Body als JSON. Antworten sind JSON. Fehler kommen als <code>{"error":"…"}</code> mit HTTP-Status 400, 401, 404, 405, 409, 502 oder 503. Jeder Pfad außer <code>login</code> prüft die Session, siehe <a href="sicherheit.html#authentifizierung-der-addon-seite">Sicherheit</a>.</p>
+<h3 id="sitzung-und-allgemeines">Sitzung und Allgemeines<a class="anchor" href="#sitzung-und-allgemeines" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<div class="table"><table><thead><tr><th>Pfad</th><th>Methode</th><th>Wirkung</th></tr></thead><tbody><tr><td><code>login</code></td><td>POST</td><td><code>{username, password}</code> an die Anmeldung der CCU, liefert eine Session-ID</td></tr><tr><td><code>get_session</code></td><td>GET</td><td>Angemeldeter Benutzer</td></tr><tr><td><code>version</code></td><td>GET</td><td>Version des Addons</td></tr><tr><td><code>test-command</code></td><td>PUT</td><td><code>{args:[…]}</code> oder <code>{command:"…"}</code>: führt ausschließlich <code>hue.tcl</code> aus, liefert <code>{output, exitcode}</code></td></tr><tr><td><code>truncate-log</code></td><td>GET</td><td>Protokoll und Fehlerprotokoll leeren</td></tr></tbody></table></div>
+<h3 id="einstellungen-und-bridges">Einstellungen und Bridges<a class="anchor" href="#einstellungen-und-bridges" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<div class="table"><table><thead><tr><th>Pfad</th><th>Methode</th><th>Wirkung</th></tr></thead><tbody><tr><td><code>config</code></td><td>GET</td><td>Alle Einstellungen mit <code>default</code> und <code>value</code> sowie alle Bridges</td></tr><tr><td><code>config/global</code></td><td>PUT</td><td>Einstellungen speichern, nur bekannte Schlüssel (<code>global_config_keys</code>), danach <code>reload</code></td></tr><tr><td><code>config/bridge/&lt;id&gt;</code></td><td>PUT, DELETE</td><td>Bridge ändern oder entfernen</td></tr><tr><td><code>discover-bridges</code></td><td>GET</td><td>Bridges im Netz und über die Hue-Dienste</td></tr><tr><td><code>establish-link</code></td><td>POST</td><td>Mit Bridge koppeln (Knopf), speichert App-Key und Client-Key</td></tr><tr><td><code>bridges/&lt;id&gt;/info</code></td><td>GET</td><td>Name, Modell, Firmware, Schnittstelle</td></tr><tr><td><code>bridges/&lt;id&gt;/objects</code></td><td>GET</td><td>Lampen, Räume, Szenen, Sensoren. <code>live=1</code> liest an <code>hued</code> vorbei.</td></tr><tr><td><code>bridges/&lt;id&gt;/scene</code></td><td>POST</td><td>Neue Szene aus Vorlage <code>{group, name, bri, ct, colors}</code>, 409 bei gleichem Namen. Nur API v2.</td></tr><tr><td><code>bridges/&lt;id&gt;/system</code></td><td>GET</td><td>Internet, Hue-Konto, Fernzugriff, Updates, Apps mit Zugriff</td></tr><tr><td><code>bridges/&lt;id&gt;/swupdate</code></td><td>POST</td><td><code>{action, on, time}</code>: Updates installieren oder automatisch einplanen</td></tr><tr><td><code>bridges/&lt;id&gt;/repin</code></td><td>POST</td><td>TLS-Schlüssel neu einlesen</td></tr><tr><td><code>bridges/&lt;id&gt;/request</code></td><td>POST</td><td>Beliebige Anfrage an die Bridge (Diagnose)</td></tr></tbody></table></div>
+<h3 id="cuxd-und-systemvariablen">CUxD und Systemvariablen<a class="anchor" href="#cuxd-und-systemvariablen" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<div class="table"><table><thead><tr><th>Pfad</th><th>Methode</th><th>Wirkung</th></tr></thead><tbody><tr><td><code>get-cuxd-device-map</code></td><td>GET</td><td>Welche CUxD-Geräte welches Hue-Objekt steuern, mit CCU-Namen</td></tr><tr><td><code>get-used-cuxd-device-serials</code></td><td>GET</td><td>Belegte Seriennummern</td></tr><tr><td><code>create-cuxd-device</code></td><td>POST</td><td>CUxD-Gerät anlegen (Typ, Objekt, Name, optional Szene)</td></tr><tr><td><code>create-sysvars</code></td><td>POST</td><td>Fehlende Systemvariablen für Sensoren anlegen</td></tr><tr><td><code>rgb-to-xybri</code></td><td>POST</td><td>Farbe umrechnen</td></tr></tbody></table></div>
+<h3 id="ablaeufe">Abläufe<a class="anchor" href="#ablaeufe" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<div class="table"><table><thead><tr><th>Pfad</th><th>Methode</th><th>Wirkung</th></tr></thead><tbody><tr><td><code>flows</code></td><td>GET</td><td>Alle Programme als Graph</td></tr><tr><td><code>flows/catalog</code>, <code>flows/links</code></td><td>GET</td><td>Wählbare Geräte und Werte, Direktverknüpfungen (5 Minuten gepuffert)</td></tr><tr><td><code>flows/&lt;id&gt;</code></td><td>GET</td><td>Ein Programm als Flow mit <code>rev</code></td></tr><tr><td><code>flows/&lt;id&gt;/backups</code>, <code>flows/&lt;id&gt;/backups/&lt;datei&gt;</code></td><td>GET</td><td>Sicherungen auflisten, eine laden</td></tr><tr><td><code>flows/save</code></td><td>POST</td><td><code>{id, rev, flow}</code>, 409 bei geändertem Programm</td></tr><tr><td><code>flows/values</code></td><td>POST</td><td>Werte für die Vorschau</td></tr><tr><td><code>flows/&lt;id&gt;/run</code></td><td>POST</td><td>Programm einmal ausführen</td></tr><tr><td><code>flows/create</code>, <code>flows/&lt;id&gt;/update|active|delete</code></td><td>POST</td><td>Einfache Abläufe anlegen, ändern, pausieren, löschen</td></tr></tbody></table></div>
+<p>Das Datenmodell steht unter <a href="ablaeufe.html">Abläufe: Datenmodell</a>.</p>
+<h3 id="lampen-ohne-hue-dienst-ccu-update">Lampen ohne Hue, Dienst, CCU, Update<a class="anchor" href="#lampen-ohne-hue-dienst-ccu-update" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<div class="table"><table><thead><tr><th>Pfad</th><th>Methode</th><th>Wirkung</th></tr></thead><tbody><tr><td><code>extras/&lt;bridge&gt;</code></td><td>GET</td><td>Zuordnungen der Bridge</td></tr><tr><td><code>extras/&lt;bridge&gt;/candidates</code></td><td>GET</td><td>Mögliche CCU-Kanäle mit Vorschlägen</td></tr><tr><td><code>extras/&lt;bridge&gt;/room|scene</code></td><td>POST</td><td>Kanal zuordnen, Modus <code>both</code>, <code>on</code>, <code>off</code>, <code>none</code></td></tr><tr><td><code>extras/&lt;bridge&gt;/follow</code></td><td>POST</td><td><em>Auch bei Hue-App und Hue-Schaltern</em></td></tr><tr><td><code>extras/&lt;bridge&gt;/switch</code></td><td>POST</td><td>Kanal schalten</td></tr><tr><td><code>hued/pid</code>, <code>hued/status</code></td><td>GET</td><td>Prozessnummer, Zustand des Dienstes</td></tr><tr><td><code>hued/restart</code></td><td>POST</td><td>Dienst neu starten</td></tr><tr><td><code>ccu/health</code></td><td>GET</td><td>Melden sich die HomeMatic-Geräte noch? Siehe unten.</td></tr><tr><td><code>update/check</code></td><td>GET</td><td><code>{installed, latest, available, url}</code></td></tr><tr><td><code>update/install</code></td><td>POST</td><td>Ein-Klick-Update starten</td></tr></tbody></table></div>
+<h3 id="ccu-health"><code>ccu/health</code><a class="anchor" href="#ccu-health" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<pre><code class="lang-json">{
+  "now": 1796725800,
+  "limit_minutes": 60,
+  "interfaces": [
+    {"name": "HmIP-RF", "datapoints": 412, "newest": 1796711400, "age": 14400, "stale": true},
+    {"name": "BidCos-RF", "datapoints": 96, "newest": 1796725620, "age": 180, "stale": false}
+  ],
+  "program": {"newest": 1796710500, "name": "Flur Licht"}
+}</code></pre>
+<p>Zeiten sind Unix-Sekunden der CCU. Fehlt eine Schnittstelle, hat sie sich nie gemeldet oder ist nicht vorhanden. Mit <code>limit_minutes</code> 0 ist <code>stale</code> immer <code>false</code>. Die Abfrage läuft über alle Datenpunkte der CCU und dauert 1 bis 2 Sekunden.</p>
+<h2 id="protokolle-debug-daten-versionsabfrage">Protokolle, Debug-Daten, Versionsabfrage<a class="anchor" href="#protokolle-debug-daten-versionsabfrage" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Aufruf</th><th>Session</th><th>Antwort</th></tr></thead><tbody><tr><td><code>log.cgi?sid=@…@</code></td><td>ja</td><td>Protokoll als Text</td></tr><tr><td><code>log.cgi?sid=@…@&amp;lines=500</code></td><td>ja</td><td>Nur die letzten 500 Zeilen. <code>0</code> oder ohne Angabe: alles. Höchstens 6 Ziffern.</td></tr><tr><td><code>log.cgi?sid=@…@&amp;kind=errors</code></td><td>ja</td><td>Fehlerprotokoll, auch mit <code>lines</code></td></tr><tr><td><code>debug.cgi?sid=@…@</code></td><td>ja</td><td>Debug-Daten als Download</td></tr><tr><td><code>update.cgi</code></td><td>nein</td><td>Neueste Version für die Zusatzsoftware-Seite der CCU, mit <code>?cmd=download</code> Weiterleitung zum Release</td></tr></tbody></table></div>
+<h2 id="konfigurationsdatei">Konfigurationsdatei<a class="anchor" href="#konfigurationsdatei" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p><code>/usr/local/addons/hue/etc/hue.conf</code> ist eine INI-Datei. Das Addon schreibt sie selbst, von Hand ändern ist selten nötig. Danach <code>hued</code> neu starten oder in der Diagnose <em>Neu starten</em> klicken.</p>
+<pre><code class="lang-ini">[global]
+api_version=auto              ; auto | v1 | v2
+eventstream=1
+https_verify=fingerprint      ; none | fingerprint | strict
+poll_state_interval=5
+log_level=0                   ; 0 aus … 4 Debug
+api_log=off                   ; off | command | status | info | all
+api_connect_timeout=0
+unreachable_update_mode=as_reachable
+full_bri_when_turning_on=0
+reflect_bri_in_rgb=1
+remove_transitiontime_when_turning_off=cuxd
+scene_sysvars=0
+scene_switch_state=scene      ; scene | room
+shelly_sync=1
+ccu_silence_minutes=60        ; 0 = Prüfung aus
+
+[extras]
+; Lampen ohne Hue je Raum und Szene, verwaltet von lib/extras.tcl
+
+[bridge_001788fffe000000]
+name=Wohnung
+ip=192.168.1.20
+port=80
+https_port=443
+username=&lt;App-Key der Bridge&gt;
+clientkey=&lt;Client-Key, nur API v2&gt;
+tls_pubkey_sha256=&lt;SHA-256 des öffentlichen Schlüssels&gt;</code></pre>
+<p>Die Bedeutung jeder Einstellung steht unter <a href="einstellungen.html">Einstellungen</a>.</p>
+<h2 id="umgebungsvariablen">Umgebungsvariablen<a class="anchor" href="#umgebungsvariablen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Für Tests und Entwicklung lassen sich Pfade umlenken. Auf der CCU sind sie nicht gesetzt.</p>
+<div class="table"><table><thead><tr><th>Variable</th><th>Wirkung</th></tr></thead><tbody><tr><td><code>HUE_ADDON_DIR</code></td><td>Anderes Addon-Verzeichnis</td></tr><tr><td><code>HUE_CONF</code></td><td>Andere <code>hue.conf</code></td></tr><tr><td><code>HUE_LOG_FILE</code></td><td>Anderes Protokoll</td></tr><tr><td><code>HUE_ERROR_LOG_FILE</code></td><td>Anderes Fehlerprotokoll</td></tr><tr><td><code>HUE_LOCK_PORT</code></td><td>Erster Port der Sperren statt 11200</td></tr><tr><td><code>HUE_FLOW_BACKUP_DIR</code></td><td>Anderes Verzeichnis für Programm-Sicherungen</td></tr><tr><td><code>HUE_UPDATE_URL</code></td><td>Andere Quelle für das Ein-Klick-Update</td></tr><tr><td><code>HUE_TEST</code></td><td>Testbetrieb: ReGa-Aufrufe gehen an die Stubs in <code>test/stubs.tcl</code></td></tr></tbody></table></div>
+<h2 id="pfade-auf-der-ccu">Pfade auf der CCU<a class="anchor" href="#pfade-auf-der-ccu" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Pfad</th><th>Inhalt</th></tr></thead><tbody><tr><td><code>/usr/local/addons/hue/</code></td><td>Addon</td></tr><tr><td><code>/usr/local/addons/hue/etc/hue.conf</code></td><td>Einstellungen und Bridges</td></tr><tr><td><code>/usr/local/etc/config/addons/www/hue</code></td><td>Link auf <code>www/</code>, erreichbar unter <code>/addons/hue/</code></td></tr><tr><td><code>/usr/local/etc/config/rc.d/hue</code></td><td>Start, Stopp, Deinstallation</td></tr><tr><td><code>/usr/local/etc/config/hue.conf.bak</code></td><td>Sicherung der Einstellungen</td></tr><tr><td><code>/usr/local/etc/config/hue-flow-backups/</code></td><td>Sicherungen geänderter Programme, die letzten 40</td></tr><tr><td><code>/usr/local/etc/config/hue-errors.log</code></td><td>Fehler und Warnungen, übersteht Neustarts, höchstens 100 kB</td></tr><tr><td><code>/tmp/hue-addon-log.txt</code></td><td>Protokoll, höchstens 1 MB, weg nach Neustart</td></tr><tr><td><code>/tmp/hue-install.log</code>, <code>/tmp/hue-update.log</code></td><td>Letzte Installation, letztes Ein-Klick-Update</td></tr><tr><td><code>/tmp/hue-flow-links.json</code></td><td>Puffer der Direktverknüpfungen</td></tr><tr><td><code>/usr/local/tmp/hue-update/</code></td><td>Entpacktes Update während der Installation</td></tr></tbody></table></div>
+<nav class="pager" aria-label="Weiter"><a class="prev" href="architektur.html"><span>Zurück</span>Architektur</a><a class="next" href="ablaeufe.html"><span>Weiter</span>Abläufe: Datenmodell</a></nav>
+<footer class="foot">
+	<p>Hue für HomeMatic 4.2.0 · GPL-3.0 · <a href="https://github.com/amroeser/homematic-addon-hue" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/docs/site/11-schnittstellen.md" rel="noopener" target="_blank">Diese Seite bearbeiten</a></p>
+	<p class="muted">Philips Hue ist eine Marke von Signify. Dieses Projekt steht in keiner Verbindung zu Signify oder eQ-3.</p>
+</footer>
+</main>
+<aside class="toc" aria-label="Auf dieser Seite"><p class="toc-head">Auf dieser Seite</p><ul><li><a href="#protokoll-des-hue-dienstes">Protokoll des Hue-Dienstes</a></li><li><a href="#rest-api-der-addon-seite">REST-API der Addon-Seite</a></li><li><a href="#protokolle-debug-daten-versionsabfrage">Protokolle, Debug-Daten, Versionsabfrage</a></li><li><a href="#konfigurationsdatei">Konfigurationsdatei</a></li><li><a href="#umgebungsvariablen">Umgebungsvariablen</a></li><li><a href="#pfade-auf-der-ccu">Pfade auf der CCU</a></li></ul></aside>
+</div>
+<script src="search-index.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>

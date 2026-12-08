@@ -1,6 +1,6 @@
 # Architektur
 
-Dieses Dokument beschreibt, wie das Addon „Hue für HomeMatic“ aufgebaut ist: welche Teile es gibt, wie sie miteinander sprechen und warum sie so gebaut sind. Es richtet sich an alle, die am Code mitarbeiten oder ein Problem tiefer verstehen wollen. Bedienung und Befehlsreferenz stehen im [README](../README.md), Sicherheitsfragen in [SECURITY.md](../SECURITY.md).
+Dieses Dokument beschreibt, wie das Addon „Hue für HomeMatic“ aufgebaut ist: welche Teile es gibt, wie sie miteinander sprechen und warum sie so gebaut sind. Es richtet sich an alle, die am Code mitarbeiten oder ein Problem tiefer verstehen wollen. Bedienung und Befehlsreferenz stehen in der [Dokumentation](https://amroeser.github.io/homematic-addon-hue/docs/) und im [README](../README.md), Sicherheitsfragen in [SECURITY.md](../SECURITY.md). Eine ausführlichere Fassung dieses Dokuments mit Schnittstellenreferenz ist [online](https://amroeser.github.io/homematic-addon-hue/docs/architektur.html).
 
 ## Überblick
 
@@ -68,7 +68,8 @@ Alles ist in Tcl geschrieben und läuft ohne zusätzliche Pakete auf Tcl 8.2 (CC
 | `update_script` | Installation und Update auf der CCU |
 | `debian/` | Paket für debmatic |
 | `test/` | Simulierte Bridge, Tests, Entwicklungsserver |
-| `tools/` | SBOM und Medien für das README |
+| `addon/www/docs/` | Dokumentation, erzeugt aus `docs/site/` mit `tools/make_docs.py`, auf der CCU unter `/addons/hue/docs/` und auf GitHub Pages |
+| `tools/` | SBOM, Dokumentation, Medien für das README |
 
 ## Laufzeitverhalten
 
@@ -101,7 +102,7 @@ sequenceDiagram
 
 Ausnahme sind `request` und `request_v2`: Sie umgehen `hued` und sprechen direkt mit der Bridge.
 
-Das Weiterreichen an `hued` hat zwei Gründe: Der Dienst hält eine warme Verbindung und den Ressourcen-Cache, und er drosselt Raumbefehle an API v1, damit die Bridge nicht überlastet.
+Das Weiterreichen an `hued` hat einen Grund: Der Dienst hält den Ressourcen-Cache warm und kennt die Zuordnung der IDs. Ein kurzer Prozess müsste dafür bei jedem Befehl die ganze Bridge lesen. (Die Drosselung von Raumbefehlen aus Version 3, `group_throttling_settings`, wertet Version 4 nicht mehr aus.)
 
 ### Protokoll zwischen `hue.tcl` und `hued`
 
@@ -276,7 +277,7 @@ flowchart LR
 | Entscheidung | Begründung |
 |---|---|
 | Tcl ohne Zusatzpakete | Läuft auf jeder Zentrale, auch der CCU3 mit Tcl 8.2, ohne etwas nachzuinstallieren. |
-| Ein Dienst statt direkter Bridge-Aufrufe | Warmer Cache, Event-Stream, Drosselung und schnelle Antworten für CUxD. |
+| Ein Dienst statt direkter Bridge-Aufrufe | Warmer Cache, Event-Stream und schnelle Antworten für CUxD. |
 | Befehle bleiben im v1-Modell | Bestehende CUxD-Geräte und Programme laufen nach dem Wechsel auf API v2 weiter. |
 | `curl` und `openssl` als Prozesse | Tcl 8.2 hat kein TLS; beide sind auf allen Zentralen vorhanden (notfalls das `curl` von CUxD). |
 | Schlüssel-Pinning statt CA | Die Bridge hat ein selbst signiertes Zertifikat; Pinning beim ersten Kontakt schützt vor späterem Austausch. |

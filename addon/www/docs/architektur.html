@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architektur · Hue für HomeMatic</title>
+<meta name="description" content="Aufbau des Addons: Prozesse, Datenflüsse, Zustandsabgleich, ID-Zuordnung, Szenen, Abläufe, Zustand der CCU.">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.js = "1";</script>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+	<button class="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">☰</button>
+	<a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>Hue für HomeMatic <span class="muted">Dokumentation</span></a>
+	<div class="search">
+		<input id="search" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" autocomplete="off">
+		<div id="results" class="results" role="listbox" hidden></div>
+	</div>
+	<span class="version">Version 4.2.0</span>
+</header>
+<div class="layout">
+<nav id="nav" class="nav" aria-label="Seiten">
+<p class="nav-head">Handbuch</p><ul>
+<li><a href="index.html">Übersicht</a></li>
+<li><a href="installation.html">Installieren und einrichten</a></li>
+<li><a href="bedienung.html">Die Addon-Seite</a></li>
+<li><a href="homematic.html">In HomeMatic nutzen</a></li>
+<li><a href="befehle.html">Befehlsreferenz</a></li>
+<li><a href="einstellungen.html">Einstellungen</a></li>
+<li><a href="fehlersuche.html">Fehlersuche</a></li>
+</ul>
+<p class="nav-head">Technik</p><ul>
+<li><a href="architektur.html" aria-current="page">Architektur</a></li>
+<li><a href="schnittstellen.html">Schnittstellen</a></li>
+<li><a href="ablaeufe.html">Abläufe: Datenmodell</a></li>
+<li><a href="entwicklung.html">Entwicklung und Release</a></li>
+<li><a href="sicherheit.html">Sicherheit</a></li>
+</ul>
+</nav>
+<main id="inhalt" class="content">
+<p class="crumb">Technik</p>
+<h1>Architektur</h1>
+<p>Diese Seite beschreibt, aus welchen Teilen das Addon besteht, wie sie miteinander sprechen und warum sie so gebaut sind. Sie richtet sich an alle, die am Code mitarbeiten oder ein Problem tiefer verstehen wollen.</p>
+<h2 id="ueberblick">Überblick<a class="anchor" href="#ueberblick" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<figure class="diagram">
+<div class="stack">
+<div class="flow">
+<div class="box"><b>Addon-Seite</b><code>index.html</code></div>
+<div class="arrow">fetch, Session</div>
+<div class="box"><b>CGI</b><code>rest.cgi</code>, <code>log.cgi</code>, <code>debug.cgi</code>, <code>update.cgi</code></div>
+<div class="arrow">TCP 1919</div>
+<div class="box hl"><b>Hue-Dienst</b><code>hued.tcl</code></div>
+<div class="arrow">REST, Event-Stream</div>
+<div class="box"><b>Hue Bridge</b>API v1 (HTTP), API v2 (HTTPS)</div>
+</div>
+<div class="flow">
+<div class="box"><b>CUxD-Gerät</b><code>CMD_EXEC</code></div>
+<div class="arrow">startet</div>
+<div class="box"><b>Befehlszeile</b><code>hue.tcl</code></div>
+<div class="arrow">TCP 1919</div>
+<div class="box hl"><b>Hue-Dienst</b>schreibt zurück</div>
+<div class="arrow">XML-RPC, TclRega</div>
+<div class="box"><b>CUxD, ReGaHss</b>Gerätezustand, Systemvariablen</div>
+</div>
+</div>
+<figcaption>Alle Wege zur Bridge laufen über den Hue-Dienst. Ausnahmen sind <code>request</code> und <code>request_v2</code>, die direkt mit der Bridge sprechen. Daneben liest der Dienst Shelly-Relais (HTTP, alle 10 s), und die CGI-Skripte holen Updates von GitHub.</figcaption>
+</figure>
+<p>Das Addon besteht aus drei Prozessarten:</p>
+<div class="table"><table><thead><tr><th>Teil</th><th>Lebensdauer</th><th>Aufgabe</th></tr></thead><tbody><tr><td><code>hued.tcl</code></td><td>dauerhaft, ein Prozess</td><td>Spricht mit den Bridges, hält den Zustand im Speicher, empfängt den Event-Stream, gleicht CUxD-Geräte und Systemvariablen ab, prüft den Zustand der CCU.</td></tr><tr><td><code>hue.tcl</code></td><td>je Befehl ein kurzer Prozess</td><td>Wird von CUxD oder einem Programm aufgerufen, übersetzt die Parameter und gibt sie an <code>hued</code> weiter.</td></tr><tr><td><code>www/*.cgi</code></td><td>je HTTP-Anfrage ein Prozess</td><td>Backend der Addon-Seite, läuft im Webserver der CCU.</td></tr></tbody></table></div>
+<p>Alles ist in Tcl geschrieben und läuft ohne zusätzliche Pakete auf Tcl 8.2 (CCU3-Firmware) bis 8.6 (OpenCCU). Die Regeln, die daraus folgen, stehen unter <a href="entwicklung.html#tcl-8-2">Entwicklung</a>.</p>
+<h2 id="verzeichnisse">Verzeichnisse<a class="anchor" href="#verzeichnisse" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Pfad</th><th>Inhalt</th></tr></thead><tbody><tr><td><code>addon/hue.tcl</code></td><td>Befehlszeile, von CUxD und Programmen aufgerufen</td></tr><tr><td><code>addon/hued.tcl</code></td><td>Hue-Dienst</td></tr><tr><td><code>addon/lib/hue.tcl</code></td><td>Gemeinsamer Kern: Konfiguration, Protokolle, Sperren, API v1, CUxD, Systemvariablen, Zustand der CCU, Debug-Daten</td></tr><tr><td><code>addon/lib/hue_v2.tcl</code></td><td>API v2: Transport mit TLS, Ressourcen-Cache, ID-Zuordnung v1↔v2, Übersetzung der Befehle</td></tr><tr><td><code>addon/lib/json.tcl</code></td><td>JSON-Parser und -Erzeuger für Tcl 8.2 bis 8.6</td></tr><tr><td><code>addon/lib/ini.tcl</code></td><td>INI-Datei lesen und schreiben (aus tcllib inifile)</td></tr><tr><td><code>addon/lib/extras.tcl</code></td><td>Lampen ohne Hue in Räumen und Szenen</td></tr><tr><td><code>addon/lib/flows.tcl</code></td><td>Abläufe: CCU-Programme lesen, anlegen, ändern, sichern</td></tr><tr><td><code>addon/lib/system.tcl</code></td><td>Bridge-Status, Hue-Konto, Firmware-Updates, Apps mit Zugriff</td></tr><tr><td><code>addon/lib/update.tcl</code></td><td>Update-Prüfung und Ein-Klick-Update</td></tr><tr><td><code>addon/www/index.html</code></td><td>Addon-Seite, eine Datei ohne Build-Schritt</td></tr><tr><td><code>addon/www/docs/</code></td><td>Diese Dokumentation, erzeugt aus <code>docs/site/</code></td></tr><tr><td><code>addon/www/rest.cgi</code></td><td>JSON-API der Addon-Seite</td></tr><tr><td><code>addon/www/log.cgi</code>, <code>debug.cgi</code></td><td>Protokolle und Debug-Daten, nur mit gültiger Session</td></tr><tr><td><code>addon/www/update.cgi</code></td><td>Versionsabfrage für die Zusatzsoftware-Seite der CCU</td></tr><tr><td><code>addon/etc/hue.conf</code></td><td>Einstellungen und Bridges (wird bei Updates übernommen)</td></tr><tr><td><code>hue</code></td><td>rc.d-Skript: Start, Stopp, Deinstallation</td></tr><tr><td><code>update_script</code></td><td>Installation und Update auf der CCU</td></tr><tr><td><code>debian/</code></td><td>Paket für debmatic</td></tr><tr><td><code>test/</code></td><td>Simulierte Bridge, Tests, Entwicklungsserver</td></tr><tr><td><code>tools/</code></td><td>SBOM, Dokumentation, Medien für das README</td></tr></tbody></table></div>
+<h2 id="ein-befehl-von-homematic-zur-lampe">Ein Befehl von HomeMatic zur Lampe<a class="anchor" href="#ein-befehl-von-homematic-zur-lampe" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<figure class="diagram">
+<div class="flow">
+<div class="box"><b>Programm</b>dimmt Gerät auf 50 %</div>
+<div class="arrow">setValue</div>
+<div class="box"><b>CUxD</b>startet <code>CMD_EXEC</code> mit <code>CUXD_*</code>-Umgebung</div>
+<div class="arrow">exec</div>
+<div class="box"><b><code>hue.tcl</code></b>baut v1-Parameter, z. B. <code>bri 127</code></div>
+<div class="arrow">eine Zeile</div>
+<div class="box hl"><b><code>hued</code></b>v1 oder v2 je Bridge, Übersetzung</div>
+<div class="arrow">PUT</div>
+<div class="box"><b>Bridge</b><code>grouped_light/&lt;rid&gt;</code> oder <code>groups/&lt;n&gt;/action</code></div>
+</div>
+<figcaption>Danach meldet die Bridge den neuen Zustand über den Event-Stream, und <code>hued</code> schreibt ihn per XML-RPC zurück in das CUxD-Gerät.</figcaption>
+</figure>
+<p><code>hue.tcl</code> liest die CUxD-Umgebungsvariablen (<code>CUXD_DEVICE</code>, <code>CUXD_TRIGGER_CH</code>, <code>CUXD_VALUE&lt;n&gt;</code>, <code>CUXD_RGBW</code>, <code>CUXD_CHANGED</code>), baut daraus Parameter im Modell der API v1 (<code>on</code>, <code>bri</code>, <code>ct</code>, <code>xy</code> …) und schickt eine Zeile über TCP an <code>hued</code>. Der Dienst entscheidet je Bridge, ob er API v1 oder v2 benutzt. <code>hue_v2.tcl</code> übersetzt die Parameter, die Tabelle steht in der <a href="befehle.html#uebersetzung-nach-api-v2">Befehlsreferenz</a>.</p>
+<p>Das Weiterreichen an <code>hued</code> statt eines direkten Aufrufs hat einen Grund: Der Dienst hält den Ressourcen-Cache warm und kennt die Zuordnung der IDs. Ein kurzer Prozess müsste dafür bei jedem Befehl die ganze Bridge lesen.</p>
+<h2 id="zustand-von-der-bridge-nach-homematic">Zustand von der Bridge nach HomeMatic<a class="anchor" href="#zustand-von-der-bridge-nach-homematic" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<figure class="diagram">
+<div class="flow">
+<div class="box"><b>Bridge</b><code>GET /eventstream/clip/v2</code></div>
+<div class="arrow">curl, SSE</div>
+<div class="box"><b><code>read_eventstream</code></b></div>
+<div class="arrow"></div>
+<div class="box"><b><code>handle_events</code></b>Cache ändern, Bridge als „dirty“ markieren</div>
+<div class="arrow"></div>
+<div class="box hl"><b><code>process_dirty_bridges</code></b></div>
+<div class="arrow">schreibt</div>
+<div class="box"><b>CCU</b>CUxD-Geräte, Systemvariablen, Szenen-Listen und -Tasten, Lampen ohne Hue</div>
+</div>
+<figcaption><code>main_loop</code> läuft jede Sekunde und fragt zusätzlich als Sicherheitsnetz ab.</figcaption>
+</figure>
+<ul><li><strong>API v2:</strong> Je Bridge läuft ein <code>curl</code>-Prozess am Event-Stream. Ereignisse ändern den Cache in <code>hue_v2.tcl</code> (<code>R(&lt;bridge&gt;|&lt;rid&gt;|&lt;pfad&gt;)</code>), betroffene Bridges werden gesammelt abgeglichen. Bei bestehender Verbindung fragt <code>hued</code> höchstens alle 300 s ab, alle 900 s lädt er den Cache vollständig neu.</li><li><strong>API v1:</strong> <code>hued</code> fragt im eingestellten Intervall ab (Vorgabe 5 s).</li><li><strong>Abgleich:</strong> Ändert sich ein Zustand, schreibt <code>hued</code> ihn per XML-RPC (Port 8701) in das CUxD-Gerät und per TclRega in die passenden Systemvariablen. Ein Befehl wird dabei nicht erneut ausgelöst. Unveränderte Zustände werden übersprungen (<code>same_array</code>).</li><li><strong>Ausfall:</strong> Bricht der Stream ab, versucht <code>hued</code> es mit wachsendem Abstand erneut und fragt bis dahin regelmäßig ab.</li><li><strong>Gerätezuordnung:</strong> Alle 30 s liest <code>hued</code> aus CUxD, welche Geräte <code>hue.tcl</code> aufrufen und mit welchen Argumenten (<code>get_cuxd_device_map</code>). Protokolliert wird die Zuordnung nur, wenn sie sich ändert.</li></ul>
+<h2 id="zuordnung-von-ids">Zuordnung von IDs<a class="anchor" href="#zuordnung-von-ids" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Die CUxD-Geräte speichern Bridge-ID, Objekttyp und eine ID im Befehl. Alte Geräte nutzen v1-Nummern (<code>light 3</code>, <code>group 1</code>), neue können v2-UUIDs nutzen. <code>hue_v2.tcl</code> hält Indizes in beide Richtungen:</p>
+<div class="table"><table><thead><tr><th>v1</th><th>v2</th></tr></thead><tbody><tr><td><code>/lights/&lt;n&gt;</code></td><td><code>light</code> mit <code>id_v1</code></td></tr><tr><td><code>/groups/&lt;n&gt;</code></td><td><code>room</code> bzw. <code>zone</code> und deren <code>grouped_light</code></td></tr><tr><td><code>group 0</code></td><td><code>grouped_light</code> von <code>bridge_home</code></td></tr></tbody></table></div>
+<p>Bestehende Geräte und Programme laufen deshalb nach dem Wechsel auf API v2 unverändert weiter.</p>
+<h2 id="szenen">Szenen<a class="anchor" href="#szenen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<ul><li><strong>Wertelisten:</strong> Mit <code>scene_sysvars</code> legt <code>hued</code> je Raum und Zone die Variable <code>Hue Szene &lt;Raum&gt;</code> an. Neue Szenen werden angehängt, gelöschte als „(entfernt)“ markiert. Die Positionen in Programmen verschieben sich so nie. Namen werden in ASCII geschrieben, weil ReGaHss ISO-8859-1 nutzt. Ändert ein Programm die Variable, ruft <code>hued</code> die Szene auf bzw. schaltet bei „Aus“ den Raum aus.</li><li><strong>Szenen-Tasten:</strong> CUxD-Schalter, deren Befehl <code>scene:&lt;id&gt;</code> enthält. <code>process_scene_switches</code> setzt sie nur auf „an“, solange die Szene aktiv ist (<code>scene_switch_state=scene</code>). Der normale Zustandsabgleich überspringt sie dann.</li></ul>
+<h2 id="lampen-ohne-hue-und-shelly-abgleich">Lampen ohne Hue und Shelly-Abgleich<a class="anchor" href="#lampen-ohne-hue-und-shelly-abgleich" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p><code>lib/extras.tcl</code> speichert je Raum und Szene, welche CCU-Kanäle mitschalten sollen (Abschnitt <code>[extras]</code> in <code>hue.conf</code>). Schaltet der Raum, schaltet <code>hued</code> diese Kanäle über ReGaHss mit. Woher der Befehl kam, entscheidet die Einstellung <em>Auch bei Hue-App und Hue-Schaltern</em>. Einzelne Hue-Lampen lösen nie etwas aus.</p>
+<p>CUxD-Schalter, die einen Shelly per URL steuern (<code>/relay/</code>, <code>/rpc/Switch.Set</code>), liest <code>hued</code> alle 10 s per HTTP aus und korrigiert den CUxD-Zustand mit <code>SET_STATE</code>, ohne den Befehl erneut auszuführen.</p>
+<h2 id="ablaeufe">Abläufe<a class="anchor" href="#ablaeufe" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p><code>lib/flows.tcl</code> liest alle CCU-Programme mit einem ReGa-Skript und stellt sie als Graph aus Taste, Programm und Ziel dar. Der Editor arbeitet auf einem Modell, das die Programmstruktur 1 : 1 abbildet. Speichern erzeugt ReGa-Skripte aus geprüften Bausteinen und erkennt über einen Prüfwert (<code>rev</code>), ob das Programm inzwischen geändert wurde. Das Programm in der CCU bleibt die einzige Quelle. Details: <a href="ablaeufe.html">Abläufe: Datenmodell</a>.</p>
+<h2 id="zustand-der-ccu">Zustand der CCU<a class="anchor" href="#zustand-der-ccu" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Programme, die Hue schalten, starten über Taster und Sensoren. Liefert die Funk-Schnittstelle der CCU nichts mehr, arbeitet das Addon einwandfrei, aber niemand ruft es auf. Beobachtet wurde das nach einem Firmware-Update. Deshalb prüft das Addon auch seine Umgebung:</p>
+<ol><li><code>hue::ccu_health</code> führt das ReGa-Skript <code>!hue:ccu:health</code> aus. Es läuft über <code>ID_DATAPOINTS</code> und ermittelt je Schnittstelle (<code>HmIP-RF</code>, <code>BidCos-RF</code>) Zahl und neuesten Zeitstempel der Datenpunkte, dazu das zuletzt gelaufene Programm.</li><li>Virtuelle Tasten der CCU (<code>BidCoS-RF:</code>, <code>HmIP-RCV-</code>) zählen nicht, sie ändern sich nur, wenn ein Programm sie drückt. Schnittstellen ohne jede Meldung werden nicht geprüft.</li><li><code>hue::ccu_health_parse</code> markiert eine Schnittstelle als still, wenn ihre neueste Meldung älter ist als <code>ccu_silence_minutes</code> (Vorgabe 60, 0 = aus).</li><li><code>hued</code> prüft alle 5 Minuten (<code>check_ccu_health</code>). Nur beim Wechsel schreibt er eine Warnung bzw. „HomeMatic devices report again“ und setzt <code>Hue_CCU_radio_ok</code>, falls die Variable existiert.</li><li>Die Addon-Seite liest <code>ccu/health</code> beim Laden und alle 5 Minuten. Das Skript läuft über alle Datenpunkte und dauert auf großen Installationen 1 bis 2 Sekunden.</li></ol>
+<h2 id="protokolle">Protokolle<a class="anchor" href="#protokolle" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<ul><li><code>write_log</code> schreibt nach <code>log_level</code> in <code>/tmp/hue-addon-log.txt</code> (höchstens 1 MB, danach fällt das älteste Viertel weg).</li><li><code>write_error_log</code> schreibt Fehler (1) und Warnungen (2) zusätzlich und unabhängig von <code>log_level</code> nach <code>/usr/local/etc/config/hue-errors.log</code>. Die Datei liegt im Flash und übersteht Neustarts. Höchstens 100 kB, darüber wird sie auf die neuere Hälfte gekürzt. Dieselbe Meldung wird höchstens alle 10 Minuten geschrieben, damit ein dauerhafter Fehler den Flash nicht abnutzt.</li><li>Sperren für Konfiguration und Protokoll sind lokale Server-Sockets ab Port 11200: Wer den Port belegen kann, hält die Sperre. Das funktioniert auf allen Tcl-Versionen ohne Zusatzpakete.</li></ul>
+<h2 id="installation-und-update">Installation und Update<a class="anchor" href="#installation-und-update" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<figure class="diagram">
+<div class="flow">
+<div class="box"><b><code>hm-hue.tar.gz</code></b></div>
+<div class="arrow"></div>
+<div class="box"><b><code>update_script</code></b>prüft <code>tclsh</code>, sonst Abbruch ohne Änderung</div>
+<div class="arrow"></div>
+<div class="box"><b>Sichern</b><code>hue.conf</code> nach <code>/tmp</code> und <code>hue.conf.bak</code></div>
+<div class="arrow"></div>
+<div class="box"><b>Ersetzen</b><code>hued</code> stoppen, Verzeichnis tauschen, Konfiguration zurück</div>
+<div class="arrow"></div>
+<div class="box hl"><b>Starten</b>www verlinken, rc.d, CUxD <code>LEVEL-FILTER=0</code>, <code>hued</code></div>
+</div>
+</figure>
+<ul><li><strong>Manuell:</strong> <em>Einstellungen → Systemsteuerung → Zusatzsoftware</em>. Die CCU entpackt das Paket und ruft <code>update_script</code> auf.</li><li><strong>Ein-Klick-Update:</strong> <code>lib/update.tcl</code> lädt <code>VERSION</code>, <code>hm-hue.tar.gz</code> und <code>hm-hue.tar.gz.sha256</code> aus dem neuesten GitHub-Release, vergleicht die Prüfsumme, entpackt nach <code>/usr/local/tmp/hue-update</code> und startet <code>update_script</code> losgelöst im Hintergrund, weil es die Dateien des laufenden Prozesses ersetzt.</li><li><strong>debmatic:</strong> <code>./pack_addon.sh --deb</code> baut ein Debian-Paket mit systemd-Unit.</li></ul>
+<h2 id="entwurfsentscheidungen">Entwurfsentscheidungen<a class="anchor" href="#entwurfsentscheidungen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Entscheidung</th><th>Begründung</th></tr></thead><tbody><tr><td>Tcl ohne Zusatzpakete</td><td>Läuft auf jeder Zentrale, auch der CCU3 mit Tcl 8.2, ohne etwas nachzuinstallieren.</td></tr><tr><td>Ein Dienst statt direkter Bridge-Aufrufe</td><td>Warmer Cache, Event-Stream und schnelle Antworten für CUxD.</td></tr><tr><td>Befehle bleiben im v1-Modell</td><td>Bestehende CUxD-Geräte und Programme laufen nach dem Wechsel auf API v2 weiter.</td></tr><tr><td><code>curl</code> und <code>openssl</code> als Prozesse</td><td>Tcl 8.2 hat kein TLS. Beide gibt es auf allen Zentralen, notfalls das <code>curl</code> von CUxD.</td></tr><tr><td>Schlüssel-Pinning statt CA</td><td>Die Bridge hat ein selbst signiertes Zertifikat. Pinning beim ersten Kontakt schützt vor späterem Austausch.</td></tr><tr><td>CCU-Programm als einzige Quelle für Abläufe</td><td>Keine zweite Kopie, die auseinanderlaufen kann. Änderungen in der WebUI bleiben gültig.</td></tr><tr><td>Wertelisten wachsen nur</td><td>Positionen in Programmen bleiben stabil, auch wenn Szenen gelöscht werden.</td></tr><tr><td>Warnung nur beim Wechsel</td><td>Ein stiller Funk über Stunden erzeugt eine Zeile statt hunderter.</td></tr><tr><td>Eine HTML-Datei, kein Build</td><td>Die Seite läuft so, wie sie im Repository liegt. Die Dokumentation wird dagegen erzeugt, weil sie online und in der CCU gleich aussehen soll.</td></tr></tbody></table></div>
+<nav class="pager" aria-label="Weiter"><a class="prev" href="fehlersuche.html"><span>Zurück</span>Fehlersuche</a><a class="next" href="schnittstellen.html"><span>Weiter</span>Schnittstellen</a></nav>
+<footer class="foot">
+	<p>Hue für HomeMatic 4.2.0 · GPL-3.0 · <a href="https://github.com/amroeser/homematic-addon-hue" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/docs/site/10-architektur.md" rel="noopener" target="_blank">Diese Seite bearbeiten</a></p>
+	<p class="muted">Philips Hue ist eine Marke von Signify. Dieses Projekt steht in keiner Verbindung zu Signify oder eQ-3.</p>
+</footer>
+</main>
+<aside class="toc" aria-label="Auf dieser Seite"><p class="toc-head">Auf dieser Seite</p><ul><li><a href="#ueberblick">Überblick</a></li><li><a href="#verzeichnisse">Verzeichnisse</a></li><li><a href="#ein-befehl-von-homematic-zur-lampe">Ein Befehl von HomeMatic zur Lampe</a></li><li><a href="#zustand-von-der-bridge-nach-homematic">Zustand von der Bridge nach HomeMatic</a></li><li><a href="#zuordnung-von-ids">Zuordnung von IDs</a></li><li><a href="#szenen">Szenen</a></li><li><a href="#lampen-ohne-hue-und-shelly-abgleich">Lampen ohne Hue und Shelly-Abgleich</a></li><li><a href="#ablaeufe">Abläufe</a></li><li><a href="#zustand-der-ccu">Zustand der CCU</a></li><li><a href="#protokolle">Protokolle</a></li><li><a href="#installation-und-update">Installation und Update</a></li><li><a href="#entwurfsentscheidungen">Entwurfsentscheidungen</a></li></ul></aside>
+</div>
+<script src="search-index.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>

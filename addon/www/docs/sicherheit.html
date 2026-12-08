@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sicherheit · Hue für HomeMatic</title>
+<meta name="description" content="Sicherheitsmodell, Verbindung zur Bridge, gespeicherte Geheimnisse, Lieferkette und Schwachstellen melden.">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.js = "1";</script>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+	<button class="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">☰</button>
+	<a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>Hue für HomeMatic <span class="muted">Dokumentation</span></a>
+	<div class="search">
+		<input id="search" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" autocomplete="off">
+		<div id="results" class="results" role="listbox" hidden></div>
+	</div>
+	<span class="version">Version 4.2.0</span>
+</header>
+<div class="layout">
+<nav id="nav" class="nav" aria-label="Seiten">
+<p class="nav-head">Handbuch</p><ul>
+<li><a href="index.html">Übersicht</a></li>
+<li><a href="installation.html">Installieren und einrichten</a></li>
+<li><a href="bedienung.html">Die Addon-Seite</a></li>
+<li><a href="homematic.html">In HomeMatic nutzen</a></li>
+<li><a href="befehle.html">Befehlsreferenz</a></li>
+<li><a href="einstellungen.html">Einstellungen</a></li>
+<li><a href="fehlersuche.html">Fehlersuche</a></li>
+</ul>
+<p class="nav-head">Technik</p><ul>
+<li><a href="architektur.html">Architektur</a></li>
+<li><a href="schnittstellen.html">Schnittstellen</a></li>
+<li><a href="ablaeufe.html">Abläufe: Datenmodell</a></li>
+<li><a href="entwicklung.html">Entwicklung und Release</a></li>
+<li><a href="sicherheit.html" aria-current="page">Sicherheit</a></li>
+</ul>
+</nav>
+<main id="inhalt" class="content">
+<p class="crumb">Technik</p>
+<h1>Sicherheit</h1>
+<h2 id="unterstuetzte-versionen">Unterstützte Versionen<a class="anchor" href="#unterstuetzte-versionen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Sicherheitskorrekturen erscheinen nur für die jeweils neueste Version. Updates werden auf der Addon-Seite mit <em>Jetzt aktualisieren</em> installiert.</p>
+<div class="table"><table><thead><tr><th>Version</th><th>Unterstützt</th></tr></thead><tbody><tr><td>neueste 4.x</td><td>ja</td></tr><tr><td>ältere 4.x</td><td>nein</td></tr><tr><td>3.x und älter</td><td>nein</td></tr></tbody></table></div>
+<h2 id="schwachstellen-melden">Schwachstellen melden<a class="anchor" href="#schwachstellen-melden" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Sicherheitslücken werden nicht über öffentliche Issues gemeldet, sondern:</p>
+<ol><li>über GitHub: <a href="https://github.com/amroeser/homematic-addon-hue/security/advisories/new" rel="noopener" target="_blank">Schwachstelle privat melden</a> (<em>Security → Report a vulnerability</em>), oder</li><li>per E-Mail an den Maintainer (Adresse in <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/debian/control" rel="noopener" target="_blank"><code>debian/control</code></a>), Betreff „Security: homematic-addon-hue“.</li></ol>
+<p>Eine Meldung enthält idealerweise:</p>
+<ul><li>Version des Addons und Zentrale (CCU3, OpenCCU, RaspberryMatic, debmatic)</li><li>Bridge-Modell und Schnittstelle (API v1 oder v2)</li><li>Schritte zum Nachstellen, gegebenenfalls einen Proof of Concept</li><li>eine Einschätzung der Auswirkung</li></ul>
+<p>App-Keys (<code>username</code>, <code>clientkey</code>) und Session-IDs sind vor dem Senden aus Protokollen und Debug-Daten zu entfernen.</p>
+<p><strong>Ablauf:</strong> Meldungen werden geprüft. Antwortzeiten und Korrekturen werden nicht zugesagt. Behobene Lücken erscheinen in einem Release, bei Bedarf mit einem GitHub Security Advisory, das auf Wunsch den Finder nennt. Ein Bug-Bounty gibt es nicht.</p>
+<h2 id="haftungsausschluss">Haftungsausschluss<a class="anchor" href="#haftungsausschluss" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Das Addon steht unter der <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/LICENSE" rel="noopener" target="_blank">GPL-3.0</a> und wird ohne Gewährleistung bereitgestellt, soweit gesetzlich zulässig (Abschnitte 15 und 16 der Lizenz). Dieses Dokument beschreibt den aktuellen Stand. Es ist weder eine zugesicherte Eigenschaft noch eine Verpflichtung zur Behebung von Lücken. Der Einsatz erfolgt auf eigene Verantwortung.</p>
+<h2 id="geltungsbereich">Geltungsbereich<a class="anchor" href="#geltungsbereich" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Erfasst ist der Code in diesem Repository: Addon, Addon-Seite, CGI-Skripte, Installations- und Update-Skripte, Build und Release.</p>
+<p>Nicht erfasst sind Lücken in CCU-Firmware, ReGaHss, CUxD, Hue Bridge und Hue-App; sie gehören zum jeweiligen Hersteller. Verschärft das Addon eine solche Lücke oder macht es sie erst ausnutzbar, fällt sie in den Geltungsbereich.</p>
+<h2 id="sicherheitsmodell">Sicherheitsmodell<a class="anchor" href="#sicherheitsmodell" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Das Addon läuft auf der Zentrale mit den Rechten des Webservers und der Addons, auf den meisten Systemen als <code>root</code>. Es vertraut dem lokalen System und dem Heimnetz im selben Maß wie die Zentrale. Die folgenden Abschnitte beschreiben Schutzmaßnahmen und Grenzen. Das Zusammenspiel der Komponenten beschreibt <a href="architektur.html">docs/ARCHITECTURE.md</a>.</p>
+<h3 id="authentifizierung-der-addon-seite">Authentifizierung der Addon-Seite<a class="anchor" href="#authentifizierung-der-addon-seite" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<ul><li>Alle Endpunkte von <code>rest.cgi</code>, <code>log.cgi</code> und <code>debug.cgi</code> verlangen eine gültige CCU-Session. Geprüft wird bei jeder Anfrage über ReGaHss (<code>system.GetSessionVarStr</code>) und einen Abruf von <code>/pages/index.htm?sid=…</code> bei der CCU.</li><li>Ausnahme ist <code>rest.cgi?path=login</code>: Benutzername und Passwort werden an die Anmeldung der CCU (<code>/login.htm</code>) weitergereicht und nicht gespeichert.</li><li>Die Zugriffskontrolle ist die der CCU. Ohne Anmeldung in der CCU gibt es auch keine für das Addon.</li><li>Die Session-ID steht wie in der CCU-WebUI in der URL (<code>?sid=@…@</code>) und kann in Browser-Verlauf und Server-Protokollen erscheinen.</li><li><code>update.cgi</code> ist ohne Session erreichbar. Es liefert nur die neueste Versionsnummer von GitHub oder leitet zum Download weiter, damit die Zusatzsoftware-Seite der CCU Updates anzeigen kann.</li></ul>
+<h3 id="eingaben-und-befehle">Eingaben und Befehle<a class="anchor" href="#eingaben-und-befehle" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<ul><li>Externe Programme werden mit Argumentlisten gestartet. Wo eine Shell nötig ist, wird jedes Argument mit <code>shq</code> maskiert.</li><li><code>test-command</code> (Diagnose) führt ausschließlich <code>hue.tcl</code> aus.</li><li>Bridge-IDs, Objekt-IDs, Geräte- und Szenennamen sowie Werte werden vor der Verwendung in CUxD-Befehlen, ReGa-Skripten oder der Konfiguration gegen enge Muster geprüft. Abläufe erzeugen ReGa-Skripte nur aus geprüften Namen (<code>check_name</code>) und Werten (<code>check_value</code>).</li><li>Vor jeder Änderung an einem CCU-Programm wird dessen Stand nach <code>/usr/local/etc/config/hue-flow-backups</code> gesichert.</li><li>Angemeldete Nutzer können über die Diagnose beliebige Anfragen an die Bridge senden (<code>request</code>, <code>request_v2</code>) und CCU-Programme anlegen und ändern. Das entspricht den Rechten eines CCU-Administrators.</li></ul>
+<h3 id="verbindung-zur-hue-bridge">Verbindung zur Hue Bridge<a class="anchor" href="#verbindung-zur-hue-bridge" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<ul><li><strong>API v2</strong> läuft über HTTPS. Da die Bridge ein selbst signiertes Zertifikat nutzt, wird standardmäßig der öffentliche Schlüssel gepinnt (<code>https_verify=fingerprint</code>): Beim ersten Kontakt wird sein SHA-256 als <code>tls_pubkey_sha256</code> gespeichert, danach lehnt <code>curl --pinnedpubkey</code> jeden anderen Schlüssel ab. Der erste Kontakt ist nicht geschützt (Trust on First Use).</li><li>Nach Austausch oder Zurücksetzen der Bridge meldet das Addon „TLS public key … changed“. <em>Einstellungen → Schlüssel neu einlesen</em> übernimmt den neuen Schlüssel; das sollte nur bei bekannter Ursache geschehen.</li><li><code>https_verify=strict</code> prüft gegen die CA-Datei <code>etc/hue-ca.pem</code> mit der Bridge-ID als Hostname. <code>https_verify=none</code> schaltet die Prüfung ab und ist nur zur Fehlersuche vorgesehen.</li><li>Kann <code>openssl</code> den Schlüssel nicht lesen, wird ohne Prüfung verbunden und eine Warnung protokolliert.</li><li><strong>API v1</strong> (Bridge v1, sehr alte Firmware) läuft unverschlüsselt über HTTP; der App-Key wird im Klartext übertragen. Abhilfe ist ein Firmware-Update der Bridge, danach wird API v2 genutzt.</li><li>Bridge-Suche (<code>discovery.meethue.com</code>, <code>phoscon.de/discover</code>) und Verbindungsaufbau prüfen kein Zertifikat. Die Suche liefert nur Vorschläge für IP-Adressen; die Kopplung wird am Knopf der Bridge bestätigt.</li></ul>
+<h3 id="gespeicherte-geheimnisse">Gespeicherte Geheimnisse<a class="anchor" href="#gespeicherte-geheimnisse" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<ul><li>App-Keys (<code>username</code>, bei API v2 zusätzlich <code>clientkey</code>) stehen im Klartext in <code>/usr/local/addons/hue/etc/hue.conf</code> und in der Sicherung <code>/usr/local/etc/config/hue.conf.bak</code> und damit auch in CCU-Backups. Lesezugriff auf diese Dateien erlaubt die Steuerung der Lampen.</li><li>Angemeldete Nutzer sehen den App-Key einer Bridge in deren Einstellungen. Unter <em>Apps mit Zugriff</em> werden nur die ersten sechs Zeichen angezeigt.</li><li>Protokolle (<code>/tmp/hue-addon-log.txt</code>, <code>/usr/local/etc/config/hue-errors.log</code>) und Debug-Daten können App-Keys enthalten und sind nur mit Session abrufbar. Vor dem Weitergeben sind die Keys zu entfernen.</li><li>Ein kompromittierter Key wird in der Hue-App unter <em>Einstellungen → Apps mit Zugriff</em> oder über das Hue-Konto entfernt; anschließend wird die Bridge im Addon neu verbunden.</li></ul>
+<h3 id="lokaler-dienst">Lokaler Dienst<a class="anchor" href="#lokaler-dienst" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<ul><li><code>hued</code> lauscht nur auf <code>127.0.0.1:1919</code> und nimmt Befehle ohne Authentifizierung an. Jeder lokale Prozess kann darüber Lampen schalten; Codeausführung auf der Zentrale bedeutet ohnehin vollen Zugriff.</li><li>Die Sperren des Addons belegen lokale Ports ab 11200.</li><li>Der Shelly-Abgleich liest Shelly-Relais im Heimnetz per HTTP ohne Anmeldung. Er schaltet nichts und ist in den <em>Einstellungen</em> abschaltbar.</li></ul>
+<h3 id="updates-und-lieferkette">Updates und Lieferkette<a class="anchor" href="#updates-und-lieferkette" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<ul><li>Das Ein-Klick-Update lädt <code>VERSION</code>, <code>hm-hue.tar.gz</code> und <code>hm-hue.tar.gz.sha256</code> per HTTPS aus dem neuesten GitHub-Release und bricht ab, wenn die SHA-256-Prüfsumme nicht passt.</li><li>Paket und Prüfsumme stammen aus derselben Quelle. Die Prüfsumme schützt vor beschädigten oder unvollständigen Downloads, nicht vor einem kompromittierten GitHub-Konto oder Release.</li><li>Releases werden in GitHub Actions aus einem Tag gebaut, der zur Datei <code>VERSION</code> passt, und erst nach bestandenen Tests veröffentlicht. Ein manuell angelegtes Release ist technisch nicht ausgeschlossen. Release-Tags sind per Ruleset gegen Verschieben und Löschen geschützt.</li><li>Das Archiv hat festen Besitzer und sortierte Einträge, ist aber nicht bitgleich reproduzierbar.</li><li>Jedes Release enthält eine Software-Stückliste im Format CycloneDX (<code>hm-hue.cdx.json</code>). Fremdkomponenten und Lizenzen stehen in <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/CREDITS.md" rel="noopener" target="_blank">CREDITS.md</a>. Die Addon-Seite lädt zur Laufzeit nichts aus dem Internet.</li><li>Ab Version 4.1.3 trägt jedes Release eine signierte Build-Provenance (GitHub Artifact Attestation, Sigstore, SLSA Build Level 2). Sie belegt, dass <code>hm-hue.tar.gz</code> und <code>hm-hue.cdx.json</code> im Workflow dieses Repositorys aus einem bestimmten Commit gebaut wurden. Das Ein-Klick-Update prüft nur die Prüfsumme, nicht die Provenance.</li><li>Im Workflow haben Jobs nur Leserechte; Schreib- und Signierrechte erhält allein der Release-Job. Fremde Actions sind per Commit-SHA gepinnt, Dependabot schlägt Updates vor.</li><li>Prüfsumme und Herkunft lassen sich manuell prüfen (letzter Schritt mit der <a href="https://cli.github.com" rel="noopener" target="_blank">GitHub CLI</a>):</li></ul>
+<p>``<code>sh curl -LO https://github.com/amroeser/homematic-addon-hue/releases/latest/download/hm-hue.tar.gz curl -LO https://github.com/amroeser/homematic-addon-hue/releases/latest/download/hm-hue.tar.gz.sha256 sha256sum -c hm-hue.tar.gz.sha256 gh attestation verify hm-hue.tar.gz -R amroeser/homematic-addon-hue </code>``</p>
+<h3 id="netzwerkverbindungen">Netzwerkverbindungen<a class="anchor" href="#netzwerkverbindungen" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<div class="table"><table><thead><tr><th>Ziel</th><th>Protokoll</th><th>Zeitpunkt</th></tr></thead><tbody><tr><td>Hue Bridge</td><td>HTTPS (API v2, gepinnt) oder HTTP (API v1)</td><td>dauerhaft</td></tr><tr><td><code>discovery.meethue.com</code>, <code>phoscon.de</code></td><td>HTTPS</td><td>Bridge-Suche</td></tr><tr><td><code>github.com</code></td><td>HTTPS</td><td>Update-Prüfung und Update</td></tr><tr><td>Shelly-Geräte im Heimnetz</td><td>HTTP</td><td>alle 10 s, wenn Shelly-Abgleich aktiv und Shellys vorhanden</td></tr><tr><td><code>127.0.0.1</code> (CCU-Webserver, ReGaHss, CUxD)</td><td>HTTP, TclRega, XML-RPC</td><td>dauerhaft</td></tr></tbody></table></div>
+<p>Das Addon sendet keine Telemetrie.</p>
+<h2 id="empfehlungen-fuer-den-betrieb">Empfehlungen für den Betrieb<a class="anchor" href="#empfehlungen-fuer-den-betrieb" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<ul><li>CCU-Anmeldung mit Passwort einrichten; WebUI nicht direkt aus dem Internet erreichbar machen, für Fernzugriff ein VPN nutzen.</li><li><code>https_verify=fingerprint</code> beibehalten und die Bridge-Firmware aktuell halten, damit API v2 genutzt wird.</li><li>CCU-Backups vertraulich behandeln, sie enthalten die App-Keys.</li><li>Unter <em>Diagnose → Apps mit Zugriff</em> regelmäßig prüfen, welche Apps die Bridge steuern dürfen, insbesondere nach Mieter- oder Besitzerwechsel.</li></ul>
+<nav class="pager" aria-label="Weiter"><a class="prev" href="entwicklung.html"><span>Zurück</span>Entwicklung und Release</a></nav>
+<footer class="foot">
+	<p>Hue für HomeMatic 4.2.0 · GPL-3.0 · <a href="https://github.com/amroeser/homematic-addon-hue" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/SECURITY.md" rel="noopener" target="_blank">Diese Seite bearbeiten</a></p>
+	<p class="muted">Philips Hue ist eine Marke von Signify. Dieses Projekt steht in keiner Verbindung zu Signify oder eQ-3.</p>
+</footer>
+</main>
+<aside class="toc" aria-label="Auf dieser Seite"><p class="toc-head">Auf dieser Seite</p><ul><li><a href="#unterstuetzte-versionen">Unterstützte Versionen</a></li><li><a href="#schwachstellen-melden">Schwachstellen melden</a></li><li><a href="#haftungsausschluss">Haftungsausschluss</a></li><li><a href="#geltungsbereich">Geltungsbereich</a></li><li><a href="#sicherheitsmodell">Sicherheitsmodell</a></li><li><a href="#empfehlungen-fuer-den-betrieb">Empfehlungen für den Betrieb</a></li></ul></aside>
+</div>
+<script src="search-index.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>
