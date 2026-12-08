@@ -329,6 +329,8 @@ details.more-settings[open] > summary::before { content: "–"; }
 .check .mark { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--ok-soft); color: var(--ok); }
 .check.bad .mark { background: var(--bad-soft); color: var(--bad); }
 .check.warn .mark { background: var(--amber-soft); color: color-mix(in srgb, var(--amber) 75%, var(--ink)); }
+.check.pending .mark { background: var(--line); color: inherit; opacity: .8; }
+.check.info .mark { background: var(--line); color: inherit; }
 .check .grow { flex: 1; min-width: 0; }
 .check p { margin: 2px 0 0; }
 pre { margin: 0; padding: 14px; border-radius: var(--r-sm); background: var(--fill); overflow: auto; max-height: 50vh; font: .8125rem/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
@@ -732,6 +734,16 @@ const I18N = {
 		api_log: "API-Anfragen protokollieren", api_log_off: "Aus", api_log_command: "Befehle", api_log_status: "Abfragen", api_log_all: "Alle",
 		unsaved: "Ungespeicherte Änderungen", discard: "Verwerfen", saved: "Gespeichert.",
 		diagnose_title: "Diagnose", check_service: "Hue-Dienst", service_ok: "Läuft", service_bad: "Läuft nicht",
+		checking: "Wird geprüft …", service_unknown: "Status nicht abrufbar",
+		check_radio: "HomeMatic-Geräte ({{name}})", radio_ok: "Letzte Meldung {{ago}}",
+		radio_bad: "Seit {{dur}} keine Meldung. Programme, die Taster und Sensoren auslösen, laufen dann nicht, auch die für Hue. Oft hilft ein Neustart der CCU.",
+		radio_none: "Keine Geräte gefunden, die sich melden", radio_off: "Prüfung ausgeschaltet (Einstellungen → Erweitert)",
+		check_programs: "CCU-Programme", programs_last: "Zuletzt lief „{{name}}“ {{ago}}", programs_never: "Noch kein Programm gelaufen",
+		ago_now: "gerade eben", ago_min: "vor {{n}} Min.", ago_h: "vor {{n}} Std.", ago_d: "vor {{n}} Tagen",
+		dur_min: "{{n}} Min.", dur_h: "{{n}} Std.", dur_d: "{{n}} Tagen",
+		silence: "Warnung, wenn Geräte schweigen", silence_text: "Minuten ohne Meldung eines HomeMatic-Geräts, bis die Diagnose warnt. 0 = aus. Die Systemvariable Hue_CCU_radio_ok (Logikwert) folgt, wenn du sie anlegst.",
+		show_all: "Alles anzeigen", show_errors: "Fehler und Warnungen", errors_none: "Keine Fehler oder Warnungen gespeichert.",
+		log_tail: "Die letzten {{n}} Zeilen.", log_empty: "Das Protokoll ist leer. Unter Einstellungen → Erweitert → Protokoll lässt sich mehr aufzeichnen.",
 		restart: "Neu starten", restarted: "Dienst neu gestartet.",
 		check_bridge: "Bridge {{name}}", bridge_ok_v2: "Erreichbar über API v2", bridge_ok_v1: "Erreichbar über API v1", bridge_bad: "Nicht erreichbar",
 		check_stream: "Echtzeit", stream_ok: "Verbunden, {{n}} Ereignisse empfangen", stream_bad: "Nicht verbunden, Abfrage alle {{s}} s",
@@ -933,6 +945,16 @@ const I18N = {
 		api_log: "Log API requests", api_log_off: "Off", api_log_command: "Commands", api_log_status: "Queries", api_log_all: "All",
 		unsaved: "Unsaved changes", discard: "Discard", saved: "Saved.",
 		diagnose_title: "Diagnostics", check_service: "Hue service", service_ok: "Running", service_bad: "Not running",
+		checking: "Checking …", service_unknown: "Status not available",
+		check_radio: "HomeMatic devices ({{name}})", radio_ok: "Last report {{ago}}",
+		radio_bad: "No report for {{dur}}. Programs started by buttons and sensors do not run then, including those for Hue. A restart of the CCU often helps.",
+		radio_none: "No reporting devices found", radio_off: "Check turned off (Settings → Advanced)",
+		check_programs: "CCU programs", programs_last: "Last run: “{{name}}” {{ago}}", programs_never: "No program has run yet",
+		ago_now: "just now", ago_min: "{{n}} min ago", ago_h: "{{n}} h ago", ago_d: "{{n}} days ago",
+		dur_min: "{{n}} min", dur_h: "{{n}} h", dur_d: "{{n}} days",
+		silence: "Warn when devices are silent", silence_text: "Minutes without a report from any HomeMatic device before diagnostics warn. 0 = off. The system variable Hue_CCU_radio_ok (boolean) follows if you create it.",
+		show_all: "Show all", show_errors: "Errors and warnings", errors_none: "No errors or warnings stored.",
+		log_tail: "The last {{n}} lines.", log_empty: "The log is empty. Settings → Advanced → Log records more.",
 		restart: "Restart", restarted: "Service restarted.",
 		check_bridge: "Bridge {{name}}", bridge_ok_v2: "Reachable via API v2", bridge_ok_v1: "Reachable via API v1", bridge_bad: "Unreachable",
 		check_stream: "Real time", stream_ok: "Connected, {{n}} events received", stream_bad: "Not connected, polling every {{s}} s",
@@ -1066,7 +1088,7 @@ function hexToRgb(hex) { return [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16
 
 /* ====================================================================== state */
 const S = { sys: {}, sid: new URLSearchParams(location.search).get("sid"), config: null, bridges: [], bridge: null, objects: null,
-	map: [], hued: "", huedPid: null, page: "rooms", pollTimer: null, objectsJson: "", busy: 0, update: null, apiInfo: {}, loadError: null };
+	map: [], hued: "", huedPid: null, huedError: false, ccuHealth: null, page: "rooms", pollTimer: null, objectsJson: "", busy: 0, update: null, apiInfo: {}, loadError: null };
 
 function mapped(type, id) {
 	return [...new Set(S.map.filter(m => m.bridge_id.toLowerCase() === (S.bridge || "") && m.type === type && String(m.id).toLowerCase() === String(id).toLowerCase())
@@ -1150,18 +1172,53 @@ async function loadExtras() {
 	} catch (e) { return false; }
 }
 function hasExtras() { return !!(S.extras && Object.keys(S.extras.rooms || {}).length); }
+// huedPid: null = not asked yet, "" = not running, else the PID. huedError: the page could not ask.
 async function loadHued() {
 	try {
 		S.huedPid = await rest("GET", "hued/pid");
+		S.huedError = false;
 		S.hued = S.huedPid ? await rest("GET", "hued/status") : "";
-	} catch (e) { S.hued = ""; S.huedPid = ""; }
+	} catch (e) {
+		S.hued = "";
+		// Without an answer the service may well run: do not claim it is stopped
+		if (S.huedPid === null) S.huedPid = "";
+		S.huedError = true;
+	}
+}
+// Do the HomeMatic devices still report to the CCU? Costs a walk over all datapoints: every 5 minutes.
+async function loadCcuHealth() {
+	try { S.ccuHealth = await rest("GET", "ccu/health"); S.ccuHealthError = false; }
+	catch (e) { S.ccuHealth = null; S.ccuHealthError = true; }
+	S.ccuHealthTime = Date.now();
+}
+function ccuStale() { return !!(S.ccuHealth && S.ccuHealth.interfaces.some(i => i.stale)); }
+// Duration for "no report for ..."
+function dur(seconds) {
+	const m = Math.max(1, Math.floor(seconds / 60));
+	if (m < 60) return t("dur_min", { n: m });
+	if (m < 48 * 60) return t("dur_h", { n: Math.floor(m / 60) });
+	return t("dur_d", { n: Math.floor(m / 1440) });
+}
+function ago(seconds) {
+	const m = Math.floor(seconds / 60);
+	if (m < 1) return t("ago_now");
+	if (m < 60) return t("ago_min", { n: m });
+	if (m < 48 * 60) return t("ago_h", { n: Math.floor(m / 60) });
+	return t("ago_d", { n: Math.floor(m / 1440) });
+}
+// The first lamp and room the bridge really has, for the example commands
+function exampleIds() {
+	const l = lights()[0];
+	const g = ((S.objects && S.objects.groups) || []).find(x => x.type !== "bridge_home" && String(x.id) !== "0");
+	return { light: l ? String(l.id) : null, group: g ? String(g.id) : "0" };
 }
 function streamInfo(id) {
 	const m = new RegExp("bridge " + id + ": api=(v\\d) stream_connected=(\\d) events=(\\d+)").exec(S.hued || "");
 	return m ? { api: m[1], live: m[2] === "1", events: +m[3] } : null;
 }
 function problems() {
-	if (S.huedPid === "") return true;
+	if (S.huedPid === "" && !S.huedError) return true;
+	if (ccuStale()) return true;
 	return S.bridges.some(b => S.apiInfo[b.id] === "error");
 }
 // Live: hued's cache follows the bridge's event stream, the page asks every few seconds
@@ -1878,6 +1935,7 @@ function renderSettings() {
 				row(t("timeout"), t("timeout_text"), num("api_connect_timeout", 100)),
 				row(t("throttle"), t("throttle_text"), h("input", { value: draft.group_throttling_settings, style: "width:180px", oninput: e => set("group_throttling_settings", e.target.value) })),
 				row(t("log_level"), null, sel("log_level", [0, 1, 2, 3, 4].map(i => [i, t("log_" + i)]))),
+				row(t("silence"), t("silence_text"), num("ccu_silence_minutes", 5)),
 				row(t("api_log"), null, sel("api_log", ["off", "command", "status", "all"].map(k => [k, t("api_log_" + k)]))))),
 		h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("h2", { class: "t-h3" }, t("about")), h("p", { class: "muted t-small" }, "Version " + (S.config.version || ""))),
 			h("div", { class: "row", style: "display:block" },
@@ -1909,14 +1967,18 @@ function editBridge(b) {
 }
 
 /* ====================================================================== diagnose */
+const LOG_LINES = 500;
 function renderDiagnose() {
 	const page = $("#page-diagnose");
 	const check = (state, title, text, action) => h("div", { class: "check " + state },
-		h("span", { class: "mark" }, icon(state === "bad" ? "cross" : state === "warn" ? "warn" : "check")),
+		h("span", { class: "mark" }, state === "pending" ? "…" : state === "info" ? "i" : icon(state === "bad" ? "cross" : state === "warn" ? "warn" : "check")),
 		h("div", { class: "grow" }, h("div", { style: "font-weight:600" }, title), h("p", { class: "muted t-small" }, text)), action);
 	const checks = [];
 	const running = !!S.huedPid;
-	checks.push(check(running ? "" : "bad", t("check_service"), running ? t("service_ok") + ", PID " + S.huedPid : t("service_bad"),
+	// Three states: not asked yet, running, not running. A failed request says nothing about the service.
+	const svc = S.huedPid === null ? ["pending", t("checking")] : running ? ["", t("service_ok") + ", PID " + S.huedPid]
+		: S.huedError ? ["warn", t("service_unknown")] : ["bad", t("service_bad")];
+	checks.push(check(svc[0], t("check_service"), svc[1],
 		h("button", { class: "btn sm", onclick: async () => { try { await rest("PUT", "hued/restart"); toast(t("restarted")); setTimeout(async () => { await loadHued(); render(); }, 1500); } catch (e) { fail(e); } } }, t("restart"))));
 	for (const b of S.bridges) {
 		const api = S.apiInfo[b.id];
@@ -1926,22 +1988,45 @@ function renderDiagnose() {
 		if (api === "v2") checks.push(check(info && info.live ? "" : "warn", t("check_stream"),
 			info && info.live ? t("stream_ok", { n: info.events }) : t("stream_bad", { s: S.config.global.poll_state_interval.value })));
 	}
+	const hl = S.ccuHealth;
+	if (!hl) checks.push(S.ccuHealthError ? check("warn", t("check_radio", { name: "CCU" }), t("service_unknown"))
+		: check("pending", t("check_radio", { name: "CCU" }), t("checking")));
+	else if (!hl.limit_minutes) checks.push(check("info", t("check_radio", { name: "CCU" }), t("radio_off")));
+	else if (!hl.interfaces.length) checks.push(check("info", t("check_radio", { name: "CCU" }), t("radio_none")));
+	else for (const i of hl.interfaces) checks.push(check(i.stale ? "bad" : "", t("check_radio", { name: i.name }),
+		i.stale ? t("radio_bad", { dur: dur(i.age) }) : t("radio_ok", { ago: ago(i.age) })));
+	if (hl) checks.push(check("info", t("check_programs"),
+		hl.program.newest > 0 ? t("programs_last", { name: hl.program.name, ago: ago(Math.max(0, hl.now - hl.program.newest)) }) : t("programs_never")));
 	const u = S.update, v = S.config.version;
 	checks.push(check(u && u.available ? "warn" : "", t("check_version"),
 		!u ? t("version_unknown", { v }) : u.available ? t("version_new", { v, l: u.latest }) : t("version_ok", { v }),
 		u && u.available ? h("button", { class: "btn primary sm", onclick: () => installUpdate(u) }, t("update_now")) : null));
 
 	const out = h("pre", { hidden: true });
-	const input = h("input", { value: "/usr/local/addons/hue/hue.tcl " + (S.bridge || "") + " light 1 alert:select", spellcheck: "false", "aria-label": t("try_command"), style: "font:.875rem ui-monospace,Menlo,monospace" });
+	const ex = exampleIds();
+	const first = ex.light ? "light " + ex.light + " alert:select" : "group " + ex.group + " alert:select";
+	const input = h("input", { value: "/usr/local/addons/hue/hue.tcl " + (S.bridge || "") + " " + first, spellcheck: "false", "aria-label": t("try_command"), style: "font:.875rem ui-monospace,Menlo,monospace" });
 	const run = async () => {
 		out.hidden = false; out.textContent = "…";
 		try { const r = await rest("PUT", "test-command", { language: lang, command: input.value }); out.textContent = (r.exitcode ? "Exit " + r.exitcode + "\n" : "") + r.output; }
 		catch (e) { out.textContent = e.message; }
 	};
 	input.addEventListener("keydown", e => { if (e.key === "Enter") run(); });
-	const examples = ["light 1 on:true bri:200", "light 1 ct:400", "group 1 on:true", "group 0 on:false"].map(x =>
+	const examples = [...(ex.light ? ["light " + ex.light + " on:true bri:200", "light " + ex.light + " ct:400"] : []), "group " + ex.group + " on:true", "group 0 on:false"].map(x =>
 		h("button", { class: "chip", onclick: () => { input.value = "/usr/local/addons/hue/hue.tcl " + S.bridge + " " + x; input.focus(); } }, x));
 	const log = h("pre", { hidden: true });
+	const logNote = h("p", { class: "muted t-small", hidden: true });
+	// The full log can hold thousands of lines: by default only the end
+	const showLog = async (query, note, empty) => {
+		log.hidden = false; log.textContent = "…";
+		try {
+			const r = await fetch("log.cgi?sid=" + (S.sid || "") + "&" + query);
+			const text = await r.text();
+			log.textContent = text || empty || t("log_empty");
+			logNote.hidden = !note || !text; logNote.textContent = note || "";
+			log.scrollTop = log.scrollHeight;
+		} catch (e) { log.textContent = e.message; }
+	};
 
 	page.replaceChildren(
 		h("div", { class: "page-head" }, h("div", { class: "grow" }, h("h1", { class: "t-title" }, t("diagnose_title")))),
@@ -1951,10 +2036,12 @@ function renderDiagnose() {
 			h("div", { class: "row", style: "display:grid;gap:12px" }, h("div", { style: "display:flex;gap:10px" }, input, h("button", { class: "btn primary", onclick: run }, t("run"))), h("div", { class: "examples" }, examples), out)),
 		h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("h2", { class: "t-h3" }, t("log"))),
 			h("div", { class: "row" },
-				h("button", { class: "btn sm", onclick: async () => { log.hidden = false; const r = await fetch("log.cgi?sid=" + (S.sid || "")); log.textContent = await r.text(); log.scrollTop = log.scrollHeight; } }, t("show_log")),
+				h("button", { class: "btn sm", onclick: () => showLog("lines=" + LOG_LINES, t("log_tail", { n: LOG_LINES })) }, t("show_log")),
+				h("button", { class: "btn sm quiet", onclick: () => showLog("lines=0", "") }, t("show_all")),
+				h("button", { class: "btn sm quiet", onclick: () => showLog("kind=errors", "", t("errors_none")) }, t("show_errors")),
 				h("button", { class: "btn sm quiet", onclick: async () => { try { await rest("GET", "truncate-log"); log.textContent = ""; toast(t("log_cleared")); } catch (e) { fail(e); } } }, t("clear_log")),
 				h("a", { class: "btn sm quiet", href: "debug.cgi?sid=" + (S.sid || ""), download: "hue-debug.txt" }, t("debug_data"))),
-			h("div", { class: "row", style: "display:block;border-top:0;padding-top:0" }, log)));
+			h("div", { class: "row", style: "display:block;border-top:0;padding-top:0" }, logNote, log)));
 }
 
 /* ====================================================================== flows */
@@ -3238,10 +3325,11 @@ async function boot() {
 	try { await loadConfig(); }
 	catch (e) { if (e.status === 401) { showLogin(); return; } fail(e); return; }
 	render();
-	if (!S.bridges.length) return;
+	if (!S.bridges.length) { await loadHued(); render(); return; }
 	await Promise.all([
 		loadObjects(false).catch(e => { S.loadError = e; }),
 		loadHued(),
+		loadCcuHealth(),
 		...S.bridges.map(b => rest("GET", "bridges/" + b.id + "/info").then(i => { S.apiInfo[b.id] = i.api_available; }).catch(() => { S.apiInfo[b.id] = "error"; }))
 	]);
 	render();
@@ -3249,7 +3337,13 @@ async function boot() {
 	checkUpdate().then(() => { if (S.page === "diagnose") render(); });
 	startPolling();
 	clearInterval(S.huedTimer);
-	S.huedTimer = setInterval(async () => { if (!document.hidden) { await loadHued(); renderBadges(); } }, 15000);
+	S.huedTimer = setInterval(async () => {
+		if (document.hidden) return;
+		await loadHued();
+		if (!S.ccuHealthTime || Date.now() - S.ccuHealthTime > 300000) await loadCcuHealth();
+		// Only the badge: re-rendering the diagnostics would drop an open log or a typed command
+		renderBadges();
+	}, 15000);
 }
 
 $("#lang").value = lang;

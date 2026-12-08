@@ -34,9 +34,18 @@ proc check_session {sid} {
 }
 
 set sid ""
+# lines=N: only the last N lines (0 = all). kind=errors: errors and warnings that survive a restart
+set max_lines 0
+set kind "log"
 if {[info exists env(QUERY_STRING)]} {
 	regexp {sid=([^&]+)} $env(QUERY_STRING) -> sid
 	set sid [string map {%40 @} $sid]
+	if {[regexp {(^|&)lines=([0-9]{1,6})(&|$)} $env(QUERY_STRING) -> x n y]} {
+		# No octal: "0100" is 100 lines
+		set n [string trimleft $n 0]
+		if {$n != ""} { set max_lines $n }
+	}
+	if {[regexp {(^|&)kind=errors(&|$)} $env(QUERY_STRING)]} { set kind "errors" }
 }
 puts "Content-Type: text/plain; charset=utf-8"
 if {![check_session $sid]} {
@@ -46,5 +55,9 @@ if {![check_session $sid]} {
 } else {
 	puts "Status: 200 OK"
 	puts ""
-	puts -nonewline [hue::read_log]
+	if {[string equal $kind "errors"]} {
+		puts -nonewline [hue::read_error_log $max_lines]
+	} else {
+		puts -nonewline [hue::read_log $max_lines]
+	}
 }

@@ -71,7 +71,7 @@ Das Addon läuft auf der Zentrale mit den Rechten des Webservers und der Addons,
 
 - App-Keys (`username`, bei API v2 zusätzlich `clientkey`) stehen im Klartext in `/usr/local/addons/hue/etc/hue.conf` und in der Sicherung `/usr/local/etc/config/hue.conf.bak` und damit auch in CCU-Backups. Lesezugriff auf diese Dateien erlaubt die Steuerung der Lampen.
 - Angemeldete Nutzer sehen den App-Key einer Bridge in deren Einstellungen. Unter *Apps mit Zugriff* werden nur die ersten sechs Zeichen angezeigt.
-- Protokoll (`/tmp/hue-addon-log.txt`) und Debug-Daten können App-Keys enthalten und sind nur mit Session abrufbar. Vor dem Weitergeben sind die Keys zu entfernen.
+- Protokolle (`/tmp/hue-addon-log.txt`, `/usr/local/etc/config/hue-errors.log`) und Debug-Daten können App-Keys enthalten und sind nur mit Session abrufbar. Vor dem Weitergeben sind die Keys zu entfernen.
 - Ein kompromittierter Key wird in der Hue-App unter *Einstellungen → Apps mit Zugriff* oder über das Hue-Konto entfernt; anschließend wird die Bridge im Addon neu verbunden.
 
 ### Lokaler Dienst

@@ -593,6 +593,18 @@ proc process {} {
 			hue::truncate_log
 			return [jstr "OK"]
 		}
+		ccu {
+			# Is the CCU itself still receiving from its devices? See hue::ccu_health
+			if {![string equal [lindex $path 1] "health"]} { error "Not found" "Not Found" 404 }
+			array set h [hue::ccu_health]
+			set ifs [list]
+			foreach i $h(interfaces) {
+				foreach {name count newest age stale} $i break
+				lappend ifs [jobj name [jstr $name] datapoints $count newest $newest age $age stale [jbool $stale]]
+			}
+			return [jobj now $h(now) limit_minutes $h(limit) interfaces [jarr $ifs] \
+				program [jobj newest [lindex $h(program) 0] name [jstr [lindex $h(program) 1]]]]
+		}
 		update {
 			switch -- [lindex $path 1] {
 				check {

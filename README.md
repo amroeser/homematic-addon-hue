@@ -438,8 +438,9 @@ Die Addon-Seite meldet neue Versionen und installiert sie mit *Jetzt aktualisier
 | „rejected the application key“ | Bridge entfernen und neu verbinden. CUxD-Geräte bleiben erhalten. |
 | Zustand in HomeMatic veraltet | *Diagnose* prüfen. Ist die Echtzeit-Verbindung getrennt, Dienst neu starten. |
 | Befehl tut nichts | Unter *Diagnose → Befehl ausprobieren* ausführen, die Ausgabe nennt den Grund. |
+| Programme schalten Hue nicht, *Diagnose* meldet „HomeMatic-Geräte … keine Meldung“ | Die CCU empfängt nichts mehr von Tastern und Sensoren, die Programme starten gar nicht. Das Addon ist nicht betroffen. CCU neu starten; tritt es nach einem Firmware-Update auf, das Funkmodul in der CCU prüfen. |
 
-Protokolle: `/tmp/hue-addon-log.txt` (auch in der Diagnose), `/tmp/hue-install.log`, `/tmp/hue-update.log`. Die Debug-Daten enthalten deine App-Keys, entferne `username` und `clientkey`, bevor du sie teilst.
+Protokolle: `/tmp/hue-addon-log.txt` (auch in der Diagnose, geht beim Neustart verloren), `/usr/local/etc/config/hue-errors.log` (Fehler und Warnungen, übersteht Neustarts, in der Diagnose unter *Fehler und Warnungen*), `/tmp/hue-install.log`, `/tmp/hue-update.log`. Die Debug-Daten enthalten deine App-Keys, entferne `username` und `clientkey`, bevor du sie teilst.
 
 Sicherheitslücken bitte nicht als Issue melden, sondern wie in [SECURITY.md](SECURITY.md) beschrieben.
 
