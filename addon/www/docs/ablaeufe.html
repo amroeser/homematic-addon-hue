@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abläufe: Datenmodell · Hue für HomeMatic</title>
+<meta name="description" content="Wie der Ablauf-Editor CCU-Programme liest, als Flow darstellt und zurückschreibt.">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.js = "1";</script>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+	<button class="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">☰</button>
+	<a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>Hue für HomeMatic <span class="muted">Dokumentation</span></a>
+	<div class="search">
+		<input id="search" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" autocomplete="off">
+		<div id="results" class="results" role="listbox" hidden></div>
+	</div>
+	<span class="version">Version 4.2.0</span>
+</header>
+<div class="layout">
+<nav id="nav" class="nav" aria-label="Seiten">
+<p class="nav-head">Handbuch</p><ul>
+<li><a href="index.html">Übersicht</a></li>
+<li><a href="installation.html">Installieren und einrichten</a></li>
+<li><a href="bedienung.html">Die Addon-Seite</a></li>
+<li><a href="homematic.html">In HomeMatic nutzen</a></li>
+<li><a href="befehle.html">Befehlsreferenz</a></li>
+<li><a href="einstellungen.html">Einstellungen</a></li>
+<li><a href="fehlersuche.html">Fehlersuche</a></li>
+</ul>
+<p class="nav-head">Technik</p><ul>
+<li><a href="architektur.html">Architektur</a></li>
+<li><a href="schnittstellen.html">Schnittstellen</a></li>
+<li><a href="ablaeufe.html" aria-current="page">Abläufe: Datenmodell</a></li>
+<li><a href="entwicklung.html">Entwicklung und Release</a></li>
+<li><a href="sicherheit.html">Sicherheit</a></li>
+</ul>
+</nav>
+<main id="inhalt" class="content">
+<p class="crumb">Technik</p>
+<h1>Abläufe: Datenmodell</h1>
+<p>Wie die Seite <em>Abläufe</em> bedient wird, steht unter <a href="bedienung.html#ablaeufe">Die Addon-Seite</a>. Diese Seite beschreibt das Modell dahinter.</p>
+<p>Der Editor auf der Seite <em>Abläufe</em> zeigt ein CCU-Programm als Auslöser → Bedingung → Ja/Nein → Aktionen und schreibt es zurück. Umsetzung: <code>addon/lib/flows.tcl</code> (Lesen, Modell, Schreiben), <code>addon/www/rest.cgi</code> (API), <code>addon/www/index.html</code> (<code>FE</code>, <code>openFlow</code>). Tests: <code>test_62_flow_designer</code>, <code>test_63_flow_editor</code>.</p>
+<h2 id="grundsaetze">Grundsätze<a class="anchor" href="#grundsaetze" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<ol><li><strong>Das CCU-Programm ist die einzige Quelle.</strong> Das Addon speichert keine Abläufe, keine Entwürfe und keine Positionen. Ein Entwurf ist ein pausiertes Programm.</li><li><strong>Das Modell spiegelt die CCU, es normalisiert nicht.</strong> Jede Bedingung und Aktion behält ihre Rohfelder. Öffnen und Speichern ohne Änderung schreibt dasselbe Programm. Ein Zweig wird erst umgebaut, wenn er im Editor geändert wurde.</li><li><strong>Der Canvas ist eine Ansicht.</strong> Knoten, Linien und Layout werden aus dem Flow berechnet.</li></ol>
+<pre><code>CCU-Programm (ReGa)  ⇄  Flow (JSON)  →  Canvas
+     dump / save         model           FE.view / FE.rebuild</code></pre>
+<h2 id="aufbau-eines-ccu-programms">Aufbau eines CCU-Programms<a class="anchor" href="#aufbau-eines-ccu-programms" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<pre><code>Program  (Name, Active, Visible)
+└─ Rule  (Ebene 0 = WENN, ElseIfFlag true)
+   ├─ RuleConditions[]          Gruppen; CndOperatorType: 1 = und, 2 = oder (alle Gruppen gleich)
+   │  └─ CndSingleCondition[]   OperatorType: Verknüpfung mit der vorigen (in einer Gruppe einheitlich)
+   ├─ RuleDestination           BreakOnRestart = „laufende Verzögerungen beenden“
+   │  └─ DestSingleDestination[]
+   └─ RuleSubRule               ElseIfFlag true = SONST WENN, false = SONST</code></pre>
+<p>Leere Unterregeln mit <code>ElseIfFlag true</code> ohne Bedingungen und Aktionen legt die WebUI als Platzhalter an; der Editor ignoriert sie.</p>
+<p><code>ConditionType2</code> (eq-3 <code>WebUI/www/rega/esp/sico.fn</code>): 1 Tastendruck, 4 bei Änderung, 13 bei Aktualisierung bzw. zu Zeitpunkten, 15 nur prüfen. Alles außer 15 ist ein Auslöser.</p>
+<p><code>ConditionType</code>: 1 gleich (setzt die WebUI bei jeder Auswahl), 3 Zeit, 5 gleich (Zahl), 6/12 ungleich, 7 Bereich, 8 &gt;, 9 ≥, 10 &lt;, 11 ≤.</p>
+<h2 id="flow-json">Flow (JSON)<a class="anchor" href="#flow-json" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p><code>GET flows/&lt;id&gt;</code> liefert <code>{"flow": …, "rev": …}</code>:</p>
+<pre><code class="lang-json">{
+  "id": "18777", "name": "Wohnzimmer Lampe", "active": true, "last": "…", "editable": true, "reason": "",
+  "branches": [{
+    "when": { "op": "and", "groups": [
+      [ { "kind": "key", "lvt": "18", "dp": "9346", "ch": "9344", "ct": "1", "ct2": "1", "rv1": "true", "rv2": "false", "rt1": "2", "rt2": "2", "op": "2", "press": "SHORT" },
+        { "kind": "key", "lvt": "18", "dp": "9347", "ch": "9344", "ct": "1", "ct2": "1", "rv1": "true", "rv2": "false", "rt1": "2", "rt2": "2", "op": "2", "press": "LONG_START" } ],
+      [ { "kind": "value", "lvt": "18", "dp": "3105", "ch": "3101", "ct": "1", "ct2": "15", "rv1": "false", "rv2": "false", "rt1": "2", "rt2": "2", "op": "2" } ]
+    ] },
+    "then": [ { "param": "18", "dp": "3105", "ch": "3101", "vt": "2", "value": "true", "delay": "" } ],
+    "stop_delays": true
+  }],
+  "else": { "then": [ { "param": "18", "dp": "3105", "ch": "3101", "vt": "2", "value": "false", "delay": "" } ], "stop_delays": true }
+}</code></pre>
+<p>Jede Einzelbedingung und Aktion trägt zusätzlich <code>name</code> und <code>channel_name</code> für die Anzeige.</p>
+<div class="table"><table><thead><tr><th>Feld</th><th>Bedeutung</th></tr></thead><tbody><tr><td><code>when.op</code></td><td>Verknüpfung der Gruppen (<code>CndOperatorType</code>)</td></tr><tr><td>Einzelbedingung <code>op</code></td><td>Rohwert von <code>OperatorType</code></td></tr><tr><td><code>kind</code></td><td><code>key</code>, <code>value</code> (Gerät), <code>sysvar</code>, <code>time</code></td></tr><tr><td><code>lvt</code></td><td>18 Gerät, 19 Systemvariable, 24 Zeit</td></tr><tr><td><code>rt1</code>, <code>rt2</code></td><td>Werttyp: 2 Logik, 4 Zahl, 16 Ganzzahl, 20 Zeichenkette</td></tr><tr><td><code>tm</code></td><td>Zeitmodul: <code>type</code> (9 täglich, 5 wöchentlich), <code>sot</code> (0, 3 tagsüber, 6 nachts), <code>time</code> (Sekunden des Tages, -1 = keine Uhrzeit), <code>dur</code>, <code>wd</code> (Mo = 1 … So = 64), <code>rep</code> (alle n Tage/Wochen), <code>count</code>, <code>begin</code>, <code>end</code> (gültig von–bis)</td></tr><tr><td>Aktion <code>param</code></td><td>18 Gerät, 19 Systemvariable</td></tr><tr><td><code>delay</code></td><td><code>HH:MM:SS</code> oder leer</td></tr><tr><td><code>editable</code>, <code>reason</code></td><td>nur lesbar bei <code>script</code>, <code>unknown_condition</code>, <code>unknown_action</code>, <code>mixed_ops</code> (und/oder gemischt in einer Gruppe), <code>layout</code></td></tr></tbody></table></div>
+<h2 id="schreiben">Schreiben<a class="anchor" href="#schreiben" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p><code>POST flows/save</code> mit <code>{"id", "rev", "flow"}</code>, Antwort <code>{"id", "rev"}</code>:</p>
+<ul><li>Bestehendes Programm: Dump neu lesen, <code>rev</code> vergleichen (sonst 409), nur editierbare Programme (sonst 400), Sicherung nach <code>hue-flow-backups</code>, dann Bedingungen, Aktionen, Unterregeln und alte Zeitmodule löschen und neu aufbauen. Die Programm-ID bleibt.</li><li>Neues Programm: <code>dom.CreateObject(OT_PROGRAM)</code>.</li><li>Werte werden nach Werttyp geschrieben (<code>45.0</code> Zahl, <code>45</code> Ganzzahl, <code>"short_release"</code> Zeichenkette). Erlaubt sind Logikwerte, Zahlen und Zeichenketten aus <code>[A-Za-z0-9_ .:-]</code>; IDs nur numerisch.</li><li>Verzögerung: <code>DestinationValueParamType(28)</code>, <code>DestinationValueParam("HH:MM:SS")</code>.</li><li>Zeitbedingung: <code>dom.CreateObject(OT_CALENDARDP)</code> mit den Eigenschaften, die auch die WebUI setzt (<code>Time("0")</code> ohne Uhrzeit, sonst <code>"2007-01-01 HH:MM:SS"</code>), Bedingung mit <code>LeftValType(24)</code>, <code>RightVal1ValType(ivtObjectId)</code>, <code>RightVal1(&lt;Zeitmodul&gt;)</code>.</li></ul>
+<p>Namen: tclrega übergibt Skripte als UTF-8, ReGa und die WebUI speichern Namen in ISO-8859-1. Programmnamen mit Umlauten werden deshalb mit <code>ToLatin()</code> umgewandelt (RaspberryMatic, OpenCCU); fehlt die Methode, schreibt das Addon „ae“, „oe“, „ue“, „ss“.</p>
+<p><code>rev</code> ist ein FNV-1a-Hash über den Dump des Programms (reines Tcl, ohne Zusatzprogramme).</p>
+<h2 id="canvas">Canvas<a class="anchor" href="#canvas" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p><code>FE.view(branch)</code> liefert Auslöser, Prüfungen und ob die Darstellung die Bedeutung trifft:</p>
+<ul><li>Gruppen mit „oder“: Jede Gruppe enthält dieselben Auslöser, Auslöser und Prüfungen sind mit „und“ verknüpft. Typisch: <code>(Taste und A) oder (Taste und B)</code>, angezeigt als Taste → „A oder B“.</li><li>Gruppen mit „und“: Auslöser stehen allein in einer Gruppe. Typisch: <code>(Taste kurz oder lang) und Lampe aus</code>.</li><li>Sonst <code>layout</code>: Der Ablauf ist sichtbar, aber nur in der CCU änderbar.</li></ul>
+<p><code>FE.rebuild</code> erzeugt nach einer Änderung dieselben Formen. In SONST-WENN-Zweigen gehören Auslöser zur Bedingung und werden mit angezeigt.</p>
+<p>Vorschau: <code>POST flows/values</code> liefert Uhrzeit, Wochentag, Sonnenauf- und -untergang (<code>system.SunriseTime</code>, <code>system.SunsetTime</code>) und die Werte der Datenpunkte. Der Browser wertet aus, Tasten gelten als gedrückt; es wird nichts geschaltet. <code>POST flows/&lt;id&gt;/run</code> führt das Programm einmal aus (<code>ProgramExecute</code>).</p>
+<h2 id="sicherungen-rueckgaengig-namen">Sicherungen, Rückgängig, Namen<a class="anchor" href="#sicherungen-rueckgaengig-namen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<ul><li><code>GET flows/&lt;id&gt;/backups</code> listet die Sicherungen eines Programms (neueste zuerst), <code>GET flows/&lt;id&gt;/backups/&lt;datei&gt;</code> liefert eine als Flow. Der Editor lädt sie als Entwurf; gespeichert wird erst mit <em>Speichern</em> (mit <code>rev</code>-Prüfung gegen den aktuellen Stand). Nur Dateinamen <code>JJJJMMTT-hhmmss-&lt;id&gt;.txt</code> werden angenommen.</li><li>Rückgängig: Der Editor merkt sich bis zu 50 frühere Stände des Entwurfs.</li><li>Katalog: <code>label</code> mit dem Namen aus der Hue-Bridge (Raum, Lampe, Raum · Szene; bei Sensor-Variablen der Sensorname). Die Bridge wird dafür einmal je Katalog gelesen.</li><li><code>GET flows/links</code> wird fünf Minuten in <code>/tmp/hue-flow-links.json</code> zwischengespeichert.</li></ul>
+<h2 id="warnungen-und-tipps">Warnungen und Tipps<a class="anchor" href="#warnungen-und-tipps" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p><code>flowAnalysis</code> (Browser) prüft alle aktiven Programme gemeinsam; im Editor ersetzt der Entwurf sein Programm, sodass Hinweise schon vor dem Speichern erscheinen.</p>
+<div class="table"><table><thead><tr><th>Art</th><th>Erkennung</th></tr></thead><tbody><tr><td>Taste doppelt belegt</td><td>Dieselbe Taste (Datenpunkt) als Auslöser in mehreren aktiven Programmen, alle Zweige</td></tr><tr><td>Widersprüchliche Aktionen</td><td>Gleiche Taste, gleiches Ziel (Kanal), anderer Wert im ersten Zweig; oder beide schalten dasselbe Ziel um (heben sich auf); oder ein Zweig schaltet ein Ziel gleichzeitig unterschiedlich</td></tr><tr><td>Taste auch direkt verknüpft</td><td>Kanal der Taste ist Sender einer Direktverknüpfung (<code>GET flows/links</code>, XML-RPC <code>getLinks</code> auf HmIP-RF und BidCos-RF, ohne Gruppenverknüpfungen von Thermostaten)</td></tr><tr><td>Kein Auslöser</td><td>Im WENN ist alles „nur prüfen“</td></tr><tr><td>Lange Taste wiederholt</td><td><code>PRESS_LONG</code> statt <code>PRESS_LONG_START</code></td></tr><tr><td>Tipp: umschalten</td><td>„Wert aus → an, sonst aus“ auf ein Ziel mit <code>TOGGLE</code></td></tr><tr><td>Tipp: Bedingung löst aus</td><td>Taste plus auslösender Gerätewert bei vorhandenem „Sonst“</td></tr><tr><td>Tipp: Schleife</td><td>Auslösender Gerätewert, dessen Kanal das Programm selbst schaltet</td></tr><tr><td>Tipp: Raum statt Lampen</td><td>Drei oder mehr Hue-Lampen eines Raums in einem Zweig</td></tr><tr><td>Tipp: Verzögerungen</td><td>Verzögerte Aktion ohne „laufende Verzögerungen beenden“</td></tr><tr><td>Tipp: Gerät ohne Raum</td><td>Ziel einer Aktion ohne Raum in der CCU</td></tr></tbody></table></div>
+<p>Tipps mit Korrektur ändern nur den Entwurf; gespeichert wird wie immer erst mit <em>Speichern</em>. Tests: <code>test/fe_view_test.js</code>, <code>test/fe_analysis_test.js</code> (über <code>test_64</code>), <code>test_65_flow_direct_links</code>.</p>
+<h2 id="katalog">Katalog<a class="anchor" href="#katalog" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p><code>GET flows/catalog</code> liefert <code>triggers</code>, <code>targets</code> und <code>conditions</code>, jeweils mit <code>room</code> (Raum, sonst das Namenspräfix, wenn es ein bekannter Raum ist) und <code>group</code>:</p>
+<div class="table"><table><thead><tr><th><code>group</code> (Aktionen)</th><th>Erkennung</th></tr></thead><tbody><tr><td><code>hue_scene_key</code>, <code>hue_light</code></td><td>CUxD-Gerät mit <code>hue.tcl</code>-Befehl, mit bzw. ohne <code>scene:</code></td></tr><tr><td><code>shelly</code></td><td>CUxD-Befehl mit <code>/relay/</code> oder <code>/rpc/Switch.Set</code></td></tr><tr><td><code>output</code></td><td>Schaltkanal eines Wandtaster-Moduls (z. B. HmIPW-FIO6), je Ausgang der erste virtuelle Empfänger</td></tr><tr><td><code>plug</code>, <code>lamp</code>, <code>blind</code>, <code>awning</code>, <code>switch</code>, <code>level</code></td><td>Gerätetyp <code>HmIP-PS*</code>/<code>BS*</code>, Name, Kanaltyp</td></tr><tr><td><code>scene</code>, <code>sysvar</code></td><td>Systemvariablen</td></tr></tbody></table></div>
+<p>Nicht als Aktion angeboten: vom Addon geschriebene Sensorwerte (<code>Hue_motion_*</code>, <code>Hue_lux_*</code> …), leere Szenenlisten (<code>Hue Szene</code>, <code>Hue Szene 1</code> …), <code>DutyCycle*</code>. Sensorwerte stehen bei den Bedingungen in der Gruppe <code>hue_sensor</code>.</p>
+<h2 id="auf-einer-echten-ccu-geprueft">Auf einer echten CCU geprüft<a class="anchor" href="#auf-einer-echten-ccu-geprueft" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Am 2026-11-05 auf RaspberryMatic mit pausierten Testprogrammen, die danach wieder gelöscht wurden:</p>
+<ul><li>Alle 23 vorhandenen Programme: lesen → Modell → als Kopie schreiben → lesen → Modell identisch.</li><li>Zeitbedingungen (nachts, 18:30–22:00 Mo–Fr), SONST WENN, SONST, Verzögerung und Aktualisieren über <code>rev</code>: identisch, alte Zeitmodule entfernt.</li><li>Ein im Browser angelegter Ablauf, genau so, wie der Editor ihn sendet.</li></ul>
+<p>Dabei gefunden und berücksichtigt:</p>
+<ul><li><code>TimeSeconds()</code> ist eine Epoch-Zeit, keine Tageszeit. Ohne Uhrzeit schreibt die WebUI <code>Time("0")</code>.</li><li><code>LeftVal</code> einer Zeitbedingung liefert die aktuelle Uhrzeit. Der Dump lässt ihn weg, sonst ändert sich <code>rev</code> jede Sekunde.</li><li>ReGa vergibt freigewordene IDs sofort neu. Alte Zeitmodule werden deshalb gelöscht, bevor neue entstehen.</li></ul>
+<nav class="pager" aria-label="Weiter"><a class="prev" href="schnittstellen.html"><span>Zurück</span>Schnittstellen</a><a class="next" href="entwicklung.html"><span>Weiter</span>Entwicklung und Release</a></nav>
+<footer class="foot">
+	<p>Hue für HomeMatic 4.2.0 · GPL-3.0 · <a href="https://github.com/amroeser/homematic-addon-hue" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/docs/FLOW_BUILDER.md" rel="noopener" target="_blank">Diese Seite bearbeiten</a></p>
+	<p class="muted">Philips Hue ist eine Marke von Signify. Dieses Projekt steht in keiner Verbindung zu Signify oder eQ-3.</p>
+</footer>
+</main>
+<aside class="toc" aria-label="Auf dieser Seite"><p class="toc-head">Auf dieser Seite</p><ul><li><a href="#grundsaetze">Grundsätze</a></li><li><a href="#aufbau-eines-ccu-programms">Aufbau eines CCU-Programms</a></li><li><a href="#flow-json">Flow (JSON)</a></li><li><a href="#schreiben">Schreiben</a></li><li><a href="#canvas">Canvas</a></li><li><a href="#sicherungen-rueckgaengig-namen">Sicherungen, Rückgängig, Namen</a></li><li><a href="#warnungen-und-tipps">Warnungen und Tipps</a></li><li><a href="#katalog">Katalog</a></li><li><a href="#auf-einer-echten-ccu-geprueft">Auf einer echten CCU geprüft</a></li></ul></aside>
+</div>
+<script src="search-index.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>

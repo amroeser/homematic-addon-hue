@@ -1439,6 +1439,31 @@ class AddonTest(unittest.TestCase):
         text = (RUN / "hue.log").read_text()
         self.assertNotIn("get_cuxd_device_map:", text)
 
+    def test_80_docs_up_to_date(self):
+        """addon/www/docs is built from docs/site, SECURITY.md and docs/FLOW_BUILDER.md and must match them."""
+        r = subprocess.run([sys.executable, str(ROOT / "tools" / "make_docs.py"), "--check"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_81_help_links_hit_the_docs(self):
+        """Every help link and the navigation of the addon page point to an existing page and heading."""
+        page = (ADDON / "www" / "index.html").read_text(encoding="utf-8")
+        targets = re.findall(r'helpLink\("([^"]+)"\)', page) + re.findall(r'href="docs/([^"]+)"', page)
+        self.assertGreaterEqual(len(targets), 6)
+        for target in targets:
+            name, _, anchor = target.partition("#")
+            doc = ADDON / "www" / "docs" / name
+            self.assertTrue(doc.is_file(), target)
+            if anchor:
+                self.assertIn(f'id="{anchor}"', doc.read_text(encoding="utf-8"), target)
+
+    def test_82_docs_without_internet(self):
+        """The documentation is served by the CCU too: no external scripts, styles or fonts."""
+        for f in (ADDON / "www" / "docs").glob("*.html"):
+            text = f.read_text(encoding="utf-8")
+            for src in re.findall(r'<(?:script|link)[^>]+(?:src|href)="([^"]+)"', text):
+                self.assertFalse(src.startswith(("http:", "https:", "//")), f"{f.name}: {src}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -11,6 +11,8 @@ dist="$(pwd)/dist"
 tmp_dir=$(mktemp -d)
 trap 'rm -rf "${tmp_dir}"' EXIT
 
+# The documentation in addon/www/docs is generated, a release must not ship an old one
+python3 tools/make_docs.py --check
 mkdir -p "${dist}"
 for f in VERSION update_script addon hue; do
 	cp -a "$f" "${tmp_dir}/"

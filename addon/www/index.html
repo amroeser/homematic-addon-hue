@@ -126,6 +126,8 @@ svg { flex: none; }
 .nav-item:hover { background: var(--fill); color: var(--ink); }
 .nav-item[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
 .nav-item .badge { margin-left: auto; }
+a.nav-item { text-decoration: none; box-sizing: border-box; }
+.help-link { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
 .rail-foot { margin-top: auto; padding: 10px 12px; display: grid; gap: 8px; }
 .rail-foot select { width: 100%; }
 
@@ -148,6 +150,8 @@ main { padding: 28px clamp(16px, 4vw, 48px) 120px; max-width: 1180px; width: 100
 	.nav-item[aria-current="page"] { background: none; box-shadow: none; color: var(--ink); }
 	.nav-item[aria-current="page"] svg { color: var(--amber); }
 	.nav-item .badge { position: absolute; top: 0; left: 50%; margin: 0 0 0 8px; padding: 0 6px; }
+	/* Six tabs fit, the documentation stays reachable through the help links of the pages */
+	.nav-item.nav-docs { display: none; }
 	main { padding-top: 18px; }
 	.t-title { font-size: 1.75rem; }
 }
@@ -558,6 +562,9 @@ dialog.closing::backdrop { animation: fade-out 200ms ease-in forwards; }
 		<button class="nav-item" id="open-guide">
 			<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg>
 			<span data-t="guide"></span></button>
+		<a class="nav-item nav-docs" href="docs/index.html" target="_blank" rel="noopener">
+			<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5Z"/></svg>
+			<span data-t="docs"></span></a>
 		<div class="rail-foot">
 			<select id="lang" aria-label="Sprache / Language"><option value="de">Deutsch</option><option value="en">English</option></select>
 		</div>
@@ -667,7 +674,7 @@ const I18N = {
 		scene_var_off: "Szenen als Auswahlliste", scene_var_off_text: "Das Addon legt je Raum eine Systemvariable mit allen Szenen an und hält sie aktuell. Keine CUxD-Befehle nötig.",
 		enable: "Einschalten", scene_vars_enabled: "Szenen-Variablen sind eingeschaltet. Sie erscheinen in wenigen Sekunden in der CCU.",
 		scene_vars: "Szenen als Systemvariablen", scene_vars_text: "Eine Auswahlliste je Raum und Zone, in Programmen nutzbar. Das Addon hält sie automatisch aktuell.",
-		homematic: "HomeMatic", guide: "Kurzanleitung",
+		homematic: "HomeMatic", guide: "Kurzanleitung", docs: "Dokumentation", help: "Hilfe", help_title: "Dokumentation zu dieser Seite öffnen",
 		tour_next: "Weiter", tour_back: "Zurück", tour_done: "Los geht’s", tour_skip: "Überspringen",
 		tour1_t: "So arbeitet das Addon", tour1_x: "Deine Lampen, Räume und Szenen richtest du wie gewohnt in der Hue-App ein. Das Addon bringt sie in die HomeMatic-Zentrale und hält beide Seiten in Echtzeit abgeglichen.",
 		tour_node_hue: "Hue-App und Bridge", tour_node_addon: "Dieses Addon", tour_node_hm: "HomeMatic-Zentrale",
@@ -878,7 +885,7 @@ const I18N = {
 		scene_var_off: "Scenes as a selection list", scene_var_off_text: "The addon creates one system variable per room with all scenes and keeps it current. No CUxD commands needed.",
 		enable: "Turn on", scene_vars_enabled: "Scene variables are on. They appear in the CCU within seconds.",
 		scene_vars: "Scenes as system variables", scene_vars_text: "One selection list per room and zone, usable in programs. The addon keeps it current.",
-		homematic: "HomeMatic", guide: "Quick guide",
+		homematic: "HomeMatic", guide: "Quick guide", docs: "Documentation", help: "Help (German)", help_title: "Open the documentation for this page (in German)",
 		tour_next: "Next", tour_back: "Back", tour_done: "Get started", tour_skip: "Skip",
 		tour1_t: "How the addon works", tour1_x: "Set up your lights, rooms and scenes in the Hue app as usual. The addon brings them into the HomeMatic hub and keeps both sides in sync in real time.",
 		tour_node_hue: "Hue app and bridge", tour_node_addon: "This addon", tour_node_hm: "HomeMatic hub",
@@ -1113,6 +1120,8 @@ function refreshSoon() { setTimeout(() => loadObjects(true).then(c => { if (c &&
 
 /* ====================================================================== navigation */
 document.querySelectorAll(".nav-item[data-page]").forEach(b => b.addEventListener("click", () => go(b.dataset.page)));
+// Link to the matching page of the documentation in docs/ (built by tools/make_docs.py, works without internet)
+const helpLink = target => h("a", { class: "btn quiet sm help-link", href: "docs/" + target, target: "_blank", rel: "noopener", title: t("help_title") }, "? " + t("help"));
 function setNav() {
 	document.querySelectorAll(".nav-item").forEach(b => { if (b.dataset.page === S.page) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
 	document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== "page-" + S.page);
@@ -1276,7 +1285,7 @@ function renderRooms() {
 	const on = L.filter(l => l.on && l.reachable !== false).length;
 	const kids = [h("div", { class: "page-head" },
 		h("div", { class: "grow" }, title, h("p", { class: "muted num" }, t("rooms_summary", { on, n: L.length }))),
-		on ? h("button", { class: "btn", onclick: allOff }, t("all_off")) : null)];
+		helpLink("bedienung.html#raeume"), on ? h("button", { class: "btn", onclick: allOff }, t("all_off")) : null)];
 	const un = unlinked();
 	if (un.length) {
 		kids.push(h("div", { class: "notice", id: "unlinked-notice" },
@@ -1835,7 +1844,7 @@ function renderSensors() {
 	const page = $("#page-sensors");
 	const list = (S.objects && S.objects.sensors) || [];
 	const head = h("div", { class: "page-head" }, h("div", { class: "grow" }, h("h1", { class: "t-title" }, t("sensors_title")),
-		h("p", { class: "muted", style: "max-width:62ch" }, t("sensors_text"))));
+		h("p", { class: "muted", style: "max-width:62ch" }, t("sensors_text"))), helpLink("homematic.html#systemvariablen"));
 	const missing = list.filter(s => !s.exists).length;
 	if (missing) head.append(h("button", { class: "btn primary", onclick: async e => {
 		e.currentTarget.disabled = true;
@@ -1913,7 +1922,7 @@ function renderSettings() {
 	});
 
 	page.replaceChildren(
-		h("div", { class: "page-head" }, h("div", { class: "grow" }, h("h1", { class: "t-title" }, t("settings_title")))),
+		h("div", { class: "page-head" }, h("div", { class: "grow" }, h("h1", { class: "t-title" }, t("settings_title"))), helpLink("einstellungen.html")),
 		h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("h2", { class: "t-h3" }, t("bridges"))), bridgeRows,
 			h("div", { class: "row" }, h("button", { class: "btn", onclick: () => openPairing() }, t("add_bridge")))),
 		h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("h2", { class: "t-h3" }, t("connection"))),
@@ -2029,7 +2038,7 @@ function renderDiagnose() {
 	};
 
 	page.replaceChildren(
-		h("div", { class: "page-head" }, h("div", { class: "grow" }, h("h1", { class: "t-title" }, t("diagnose_title")))),
+		h("div", { class: "page-head" }, h("div", { class: "grow" }, h("h1", { class: "t-title" }, t("diagnose_title"))), helpLink("fehlersuche.html")),
 		h("section", { class: "panel" }, checks),
 		...S.bridges.filter(b => S.apiInfo[b.id] !== "error").map(systemPanel),
 		h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("h2", { class: "t-h3" }, t("try_command")), h("p", { class: "muted t-small" }, t("try_text"))),
@@ -2255,7 +2264,7 @@ function renderFlows() {
 	const page = $("#page-flows");
 	const head = h("div", { class: "page-head" },
 		h("div", { class: "grow" }, h("h1", { class: "t-title" }, t("fl_title")), h("p", { class: "muted", style: "max-width:66ch" }, t("fl_text"))),
-		h("button", { class: "btn primary", onclick: () => openFlow(null) }, t("fl_new")));
+		helpLink("bedienung.html#ablaeufe"), h("button", { class: "btn primary", onclick: () => openFlow(null) }, t("fl_new")));
 	if (!S.flows) {
 		page.replaceChildren(head, h("p", { class: "muted" }, S.flowError ? t("fl_failed", { e: S.flowError }) : t("loading")));
 		if (!S.flowError) loadFlows().then(render).catch(e => { S.flowError = e.message || String(e); render(); });

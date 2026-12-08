@@ -1,0 +1,53 @@
+name: Documentation
+
+# Publishes addon/www/docs (built by tools/make_docs.py, the same files the addon serves on the CCU)
+# to GitHub Pages: https://amroeser.github.io/homematic-addon-hue/docs/
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# Least privilege: read only, the deploy job asks for more
+permissions:
+  contents: read
+
+# One deployment at a time, a newer push replaces a waiting one
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Check that addon/www/docs matches its sources
+        run: python3 tools/make_docs.py --check
+      - name: Assemble the site
+        # Same layout as on the CCU: docs/ next to fonts/, so ../fonts in the stylesheet works in both places
+        run: |
+          mkdir -p _site
+          cp -R addon/www/docs _site/docs
+          cp -R addon/www/fonts _site/fonts
+          printf '%s\n' '<!DOCTYPE html><meta charset="utf-8"><title>Hue für HomeMatic</title>' \
+            '<meta http-equiv="refresh" content="0; url=docs/index.html"><a href="docs/index.html">Dokumentation</a>' > _site/index.html
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write      # publish to GitHub Pages
+      id-token: write   # prove the deployment comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}docs/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

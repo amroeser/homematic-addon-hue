@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Befehlsreferenz · Hue für HomeMatic</title>
+<meta name="description" content="Alle Befehle und Parameter von hue.tcl, Beispiele und die Übersetzung nach API v2.">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.js = "1";</script>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+	<button class="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">☰</button>
+	<a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>Hue für HomeMatic <span class="muted">Dokumentation</span></a>
+	<div class="search">
+		<input id="search" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" autocomplete="off">
+		<div id="results" class="results" role="listbox" hidden></div>
+	</div>
+	<span class="version">Version 4.2.0</span>
+</header>
+<div class="layout">
+<nav id="nav" class="nav" aria-label="Seiten">
+<p class="nav-head">Handbuch</p><ul>
+<li><a href="index.html">Übersicht</a></li>
+<li><a href="installation.html">Installieren und einrichten</a></li>
+<li><a href="bedienung.html">Die Addon-Seite</a></li>
+<li><a href="homematic.html">In HomeMatic nutzen</a></li>
+<li><a href="befehle.html" aria-current="page">Befehlsreferenz</a></li>
+<li><a href="einstellungen.html">Einstellungen</a></li>
+<li><a href="fehlersuche.html">Fehlersuche</a></li>
+</ul>
+<p class="nav-head">Technik</p><ul>
+<li><a href="architektur.html">Architektur</a></li>
+<li><a href="schnittstellen.html">Schnittstellen</a></li>
+<li><a href="ablaeufe.html">Abläufe: Datenmodell</a></li>
+<li><a href="entwicklung.html">Entwicklung und Release</a></li>
+<li><a href="sicherheit.html">Sicherheit</a></li>
+</ul>
+</nav>
+<main id="inhalt" class="content">
+<p class="crumb">Handbuch</p>
+<h1>Befehlsreferenz</h1>
+<p>Alle CUxD-Geräte des Addons und alle Skripte rufen dieselbe Befehlszeile auf:</p>
+<pre><code>/usr/local/addons/hue/hue.tcl &lt;bridge-id&gt; &lt;befehl&gt; [parameter:wert] ...</code></pre>
+<p>Die Bridge-ID steht in den <em>Technischen Angaben</em> jeder Lampe und unter <em>Einstellungen → Bridges</em>. Ohne Argumente zeigt <code>hue.tcl</code> die verfügbaren Bridge-IDs und Befehle.</p>
+<div class="callout tip"><span class="callout-label">Tipp</span><p>Jeden Befehl kannst du gefahrlos unter <em>Diagnose → Befehl ausprobieren</em> testen. Die Ausgabe nennt bei einem Fehler den Grund, etwa <code>Light 1 not found on bridge …</code>.</p></div>
+<h2 id="befehle">Befehle<a class="anchor" href="#befehle" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Befehl</th><th>Wirkung</th></tr></thead><tbody><tr><td><code>light &lt;id&gt;</code></td><td>Eine Lampe steuern. ID aus API v1 (Nummer) oder v2 (UUID).</td></tr><tr><td><code>group &lt;id&gt;</code></td><td>Raum, Zone oder Gruppe steuern. <code>0</code> = alle Lampen der Bridge.</td></tr><tr><td><code>request &lt;methode&gt; &lt;pfad&gt; [json]</code></td><td>Beliebige Anfrage an API v1, z. B. <code>request GET lights</code></td></tr><tr><td><code>request_v2 &lt;methode&gt; &lt;pfad&gt; [json]</code></td><td>Beliebige Anfrage an API v2, z. B. <code>request_v2 GET resource/light</code></td></tr></tbody></table></div>
+<p><code>request</code> und <code>request_v2</code> gehen direkt an die Bridge, ohne den Hue-Dienst. Sie eignen sich zum Nachsehen und für Sonderfälle. Methoden: <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>DELETE</code>.</p>
+<h3 id="welche-id">Welche ID?<a class="anchor" href="#welche-id" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<ul><li><strong>Nummern</strong> (<code>light 3</code>, <code>group 1</code>) stammen aus API v1. Bestehende Geräte nutzen sie, und sie funktionieren unter API v2 weiter: Das Addon ordnet sie zu.</li><li><strong>UUIDs</strong> (<code>light 3f1c…</code>) stammen aus API v2.</li><li>Eine Nummer kann nach dem Neu-Anlernen einer Lampe oder dem Zurücksetzen der Bridge verschwinden oder auf eine andere Lampe zeigen. Räume (<code>group</code>) sind dagegen stabil, solange du sie in der Hue-App nicht löschst.</li></ul>
+<h2 id="parameter">Parameter<a class="anchor" href="#parameter" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Parameter</th><th>Werte</th><th>Wirkung</th></tr></thead><tbody><tr><td><code>on</code></td><td><code>true</code>, <code>false</code></td><td>Ein- oder ausschalten</td></tr><tr><td><code>bri</code></td><td><code>1</code>–<code>254</code></td><td>Helligkeit, <code>0</code> schaltet aus</td></tr><tr><td><code>bri_inc</code></td><td><code>-254</code>–<code>254</code></td><td>Helligkeit relativ</td></tr><tr><td><code>ct</code></td><td><code>153</code>–<code>500</code> Mirek</td><td>Weißton (153 ≈ 6500 K, 500 ≈ 2000 K), begrenzt auf den Bereich der Lampe</td></tr><tr><td><code>ct_inc</code></td><td><code>-347</code>–<code>347</code></td><td>Weißton relativ</td></tr><tr><td><code>hue</code>, <code>sat</code></td><td><code>0</code>–<code>65535</code>, <code>0</code>–<code>254</code></td><td>Farbton, Sättigung</td></tr><tr><td><code>hue_inc</code>, <code>sat_inc</code></td><td></td><td>relativ</td></tr><tr><td><code>xy</code></td><td><code>0.3,0.4</code></td><td>Farbe als CIE-Koordinaten</td></tr><tr><td><code>rgb</code>, <code>rgb_bri</code></td><td><code>255,80,0</code></td><td>Farbe als RGB, <code>rgb_bri</code> setzt auch die Helligkeit</td></tr><tr><td><code>transitiontime</code></td><td>Zehntelsekunden</td><td>Übergang, <code>10</code> = 1 s</td></tr><tr><td><code>alert</code></td><td><code>select</code>, <code>lselect</code>, <code>none</code></td><td>Blinken</td></tr><tr><td><code>effect</code></td><td><code>none</code>, <code>colorloop</code>, <code>candle</code>, <code>fire</code>, <code>sparkle</code>, <code>prism</code>, <code>glisten</code>, <code>opal</code>, <code>underwater</code>, <code>cosmos</code>, <code>sunbeam</code>, <code>enchant</code></td><td><code>colorloop</code> über API v1, die übrigen über API v2</td></tr><tr><td><code>scene</code></td><td>ID oder Name</td><td>Szene aufrufen. Namen werden tolerant gefunden: Groß- und Kleinschreibung, Leerzeichen (<code>_</code>) und Umlaute spielen keine Rolle. Die ID ist am robustesten.</td></tr><tr><td><code>sleep</code></td><td>Millisekunden</td><td>Vorher warten</td></tr><tr><td><code>bri_mode</code></td><td><code>abs</code>, <code>inc</code></td><td><code>inc</code> erhält Helligkeitsunterschiede im Raum</td></tr><tr><td><code>group_mode</code></td><td><code>auto</code>, <code>group</code>, <code>lights</code></td><td><code>lights</code> schickt Raumbefehle einzeln an jede Lampe. <code>auto</code> (Vorgabe) nimmt unter API v2 den Raumbefehl, unter API v1 einzelne Lampen.</td></tr><tr><td><code>extras</code></td><td><code>false</code></td><td>Raumbefehl nur für die Hue-Lampen. Zugeordnete <a href="bedienung.html#lampen-ohne-hue">Lampen ohne Hue</a> bleiben, wie sie sind.</td></tr></tbody></table></div>
+<h3 id="nur-mit-api-v2">Nur mit API v2<a class="anchor" href="#nur-mit-api-v2" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<div class="table"><table><thead><tr><th>Parameter</th><th>Werte</th><th>Wirkung</th></tr></thead><tbody><tr><td><code>gradient</code></td><td><code>ff0000,ff8800,0000ff</code></td><td>Farbverlauf auf Gradient-Lampen, 2 bis 5 Farben</td></tr><tr><td><code>gradient_mode</code></td><td><code>interpolated_palette</code>, <code>interpolated_palette_mirrored</code>, <code>random_pixelated</code></td><td>Art des Verlaufs</td></tr><tr><td><code>timed_effect</code></td><td><code>sunrise</code>, <code>sunset</code>, <code>none</code></td><td>Über <code>transitiontime</code>, Standard 30 Minuten</td></tr><tr><td><code>speed</code></td><td><code>0</code>–<code>1</code></td><td>Tempo eines Effekts oder Übergangs</td></tr><tr><td><code>signal</code></td><td><code>on_off</code>, <code>on_off_color</code>, <code>alternating</code>, <code>no_signal</code></td><td>Signal geben, mit <code>signal_duration</code> (Sekunden) und <code>signal_color</code></td></tr><tr><td><code>identify</code></td><td><code>true</code></td><td>Einmal blinken zur Identifikation</td></tr></tbody></table></div>
+<div class="callout warn"><span class="callout-label">Achtung</span><p>In CUxD-Befehlen trennt ein <code>;</code> die Zeile. Mehrere Farben trennst du deshalb mit Komma.</p></div>
+<h2 id="beispiele">Beispiele<a class="anchor" href="#beispiele" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<pre><code class="lang-sh"># Lampe 1 an, Helligkeit 200, warmweiß, Übergang 2 Sekunden
+hue.tcl 0017881234abcd light 1 on:true bri:200 ct:300 transitiontime:20
+
+# Kerze, langsam
+hue.tcl 0017881234abcd light 2 effect:candle speed:0.3
+
+# Farbverlauf auf einem Lightstrip Gradient
+hue.tcl 0017881234abcd light 3 gradient:ff0000,ff8800,0000ff
+
+# Szene im Raum 1 aufrufen
+hue.tcl 0017881234abcd group 1 scene:Entspannen
+
+# Raum 1 an, aber die Shelly-Deckenlampe bleibt aus
+hue.tcl 0017881234abcd group 1 on:true extras:false
+
+# Alle Lampen aus
+hue.tcl 0017881234abcd group 0 on:false
+
+# Alle Lampen der Bridge als JSON (API v2)
+hue.tcl 0017881234abcd request_v2 GET resource/light</code></pre>
+<h2 id="wie-cuxd-werte-zu-parametern-werden">Wie CUxD-Werte zu Parametern werden<a class="anchor" href="#wie-cuxd-werte-zu-parametern-werden" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Wird <code>hue.tcl</code> von einem CUxD-Gerät aufgerufen, liest es die Werte aus der Umgebung, die CUxD setzt, und baut daraus Parameter:</p>
+<div class="table"><table><thead><tr><th>CUxD</th><th>Wird zu</th></tr></thead><tbody><tr><td>Farbgerät: Helligkeit (<code>CUXD_VALUE</code> von <code>CUXD_MAXVALUE</code>)</td><td><code>bri</code> (umgerechnet auf 0 bis 254)</td></tr><tr><td>Farbgerät: Farbe (<code>CUXD_RGBW</code>)</td><td>Farbe im Farbraum der Lampe, mit <em>Helligkeit im RGB-Wert</em> auch die Helligkeit</td></tr><tr><td>Farbgerät: Weiß (<code>CUXD_WHITE</code>, 2000 bis 6500 Kelvin)</td><td><code>ct</code> (Mirek)</td></tr><tr><td>Getrennte Kanäle: Kanal 2, 3, 4, 5 (<code>CUXD_VALUE&lt;n&gt;</code>)</td><td><code>bri</code>, <code>ct</code>, <code>hue</code>, <code>sat</code></td></tr><tr><td>Getrennte Kanäle: Kanal 1</td><td>Zustand von der Bridge neu lesen, nichts schalten</td></tr></tbody></table></div>
+<p>Beim Farbgerät meldet CUxD in <code>CUXD_CHANGED</code>, welche Werte sich geändert haben. Nur diese gehen an die Bridge.</p>
+<h2 id="uebersetzung-nach-api-v2">Übersetzung nach API v2<a class="anchor" href="#uebersetzung-nach-api-v2" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Befehle bleiben immer im Modell der API v1. Läuft eine Bridge über API v2, übersetzt das Addon sie. Deshalb laufen bestehende Geräte und Programme nach dem Wechsel unverändert weiter.</p>
+<div class="table"><table><thead><tr><th>v1</th><th>v2</th></tr></thead><tbody><tr><td><code>on</code></td><td><code>on.on</code></td></tr><tr><td><code>bri</code>, <code>bri_inc</code></td><td><code>dimming.brightness</code> in %, <code>dimming_delta</code></td></tr><tr><td><code>ct</code>, <code>ct_inc</code></td><td><code>color_temperature.mirek</code>, <code>color_temperature_delta</code></td></tr><tr><td><code>xy</code>, <code>rgb</code>, <code>hue</code>, <code>sat</code></td><td><code>color.xy</code> im Farbraum der Lampe</td></tr><tr><td><code>transitiontime</code></td><td><code>dynamics.duration</code> in ms</td></tr><tr><td><code>alert:select</code></td><td><code>alert.action: breathe</code></td></tr><tr><td><code>effect</code></td><td><code>effects.effect</code>, mit <code>speed</code> als <code>effects_v2</code></td></tr><tr><td><code>scene</code></td><td><code>PUT resource/scene/&lt;id&gt;</code> mit <code>recall</code></td></tr><tr><td><code>light &lt;n&gt;</code> / <code>group &lt;n&gt;</code></td><td>Ressource mit <code>id_v1</code> = <code>/lights/&lt;n&gt;</code> bzw. <code>grouped_light</code> von <code>/groups/&lt;n&gt;</code></td></tr><tr><td><code>group 0</code></td><td><code>grouped_light</code> von <code>bridge_home</code></td></tr></tbody></table></div>
+<p>Die Antwort zeigt, was tatsächlich gesendet wurde, zum Beispiel:</p>
+<pre><code>{"ok":true,"api":"v2","rid":"c3a563d0-…","body":{"alert":{"action":"breathe"}}}</code></pre>
+<nav class="pager" aria-label="Weiter"><a class="prev" href="homematic.html"><span>Zurück</span>In HomeMatic nutzen</a><a class="next" href="einstellungen.html"><span>Weiter</span>Einstellungen</a></nav>
+<footer class="foot">
+	<p>Hue für HomeMatic 4.2.0 · GPL-3.0 · <a href="https://github.com/amroeser/homematic-addon-hue" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/docs/site/04-befehle.md" rel="noopener" target="_blank">Diese Seite bearbeiten</a></p>
+	<p class="muted">Philips Hue ist eine Marke von Signify. Dieses Projekt steht in keiner Verbindung zu Signify oder eQ-3.</p>
+</footer>
+</main>
+<aside class="toc" aria-label="Auf dieser Seite"><p class="toc-head">Auf dieser Seite</p><ul><li><a href="#befehle">Befehle</a></li><li><a href="#parameter">Parameter</a></li><li><a href="#beispiele">Beispiele</a></li><li><a href="#wie-cuxd-werte-zu-parametern-werden">Wie CUxD-Werte zu Parametern werden</a></li><li><a href="#uebersetzung-nach-api-v2">Übersetzung nach API v2</a></li></ul></aside>
+</div>
+<script src="search-index.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>

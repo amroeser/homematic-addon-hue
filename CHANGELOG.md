@@ -2,6 +2,7 @@
 
 ## 4.2.0
 
+- Dokumentation: vollständiges Handbuch und technische Dokumentation mit Suche, online unter https://amroeser.github.io/homematic-addon-hue/docs/ und im Addon selbst (*Dokumentation* in der Navigation, ohne Internet). Diagnose, Einstellungen, Sensoren, Räume und Abläufe haben einen Link *Hilfe* auf den passenden Abschnitt.
 - Diagnose: prüft, ob sich die HomeMatic-Geräte noch bei der CCU melden (je Funk-Schnittstelle) und wann zuletzt ein Programm lief. Schweigen alle Geräte länger als 60 Minuten (einstellbar unter *Einstellungen → Erweitert*, 0 = aus), wird die Prüfung rot und *Diagnose* in der Navigation markiert. Hintergrund: Nach einem Firmware-Update kam vom Funk nichts mehr an, Programme liefen nicht, das Addon selbst meldete alles grün.
 - Der Hue-Dienst schreibt dazu einmal eine Warnung und einmal „wieder da“ ins Fehlerprotokoll und setzt die Systemvariable `Hue_CCU_radio_ok`, wenn du sie (als Logikwert) anlegst.
 - Diagnose: Der Hue-Dienst steht beim Laden auf „Wird geprüft …“ statt kurz auf „Läuft nicht“. Klappt die Abfrage nicht, heißt es „Status nicht abrufbar“.

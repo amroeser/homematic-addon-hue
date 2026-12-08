@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwicklung und Release · Hue für HomeMatic</title>
+<meta name="description" content="Lokal entwickeln, Tests, Regeln für Tcl 8.2, Dokumentation bauen, Paket bauen und veröffentlichen.">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.js = "1";</script>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+	<button class="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">☰</button>
+	<a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>Hue für HomeMatic <span class="muted">Dokumentation</span></a>
+	<div class="search">
+		<input id="search" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" autocomplete="off">
+		<div id="results" class="results" role="listbox" hidden></div>
+	</div>
+	<span class="version">Version 4.2.0</span>
+</header>
+<div class="layout">
+<nav id="nav" class="nav" aria-label="Seiten">
+<p class="nav-head">Handbuch</p><ul>
+<li><a href="index.html">Übersicht</a></li>
+<li><a href="installation.html">Installieren und einrichten</a></li>
+<li><a href="bedienung.html">Die Addon-Seite</a></li>
+<li><a href="homematic.html">In HomeMatic nutzen</a></li>
+<li><a href="befehle.html">Befehlsreferenz</a></li>
+<li><a href="einstellungen.html">Einstellungen</a></li>
+<li><a href="fehlersuche.html">Fehlersuche</a></li>
+</ul>
+<p class="nav-head">Technik</p><ul>
+<li><a href="architektur.html">Architektur</a></li>
+<li><a href="schnittstellen.html">Schnittstellen</a></li>
+<li><a href="ablaeufe.html">Abläufe: Datenmodell</a></li>
+<li><a href="entwicklung.html" aria-current="page">Entwicklung und Release</a></li>
+<li><a href="sicherheit.html">Sicherheit</a></li>
+</ul>
+</nav>
+<main id="inhalt" class="content">
+<p class="crumb">Technik</p>
+<h1>Entwicklung und Release</h1>
+<p>Alles, was du brauchst, um am Addon zu arbeiten: lokal starten, testen, dokumentieren und veröffentlichen.</p>
+<h2 id="voraussetzungen">Voraussetzungen<a class="anchor" href="#voraussetzungen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Werkzeug</th><th>Wofür</th></tr></thead><tbody><tr><td>Tcl 8.6 (<code>tclsh8.6</code>)</td><td>Addon-Code ausführen. Auf macOS z. B. über Homebrew <code>tcl-tk</code>.</td></tr><tr><td>Python 3</td><td>Simulierte Bridge, Tests, Entwicklungsserver, Dokumentation, SBOM</td></tr><tr><td><code>curl</code>, <code>openssl</code></td><td>Wie auf der CCU: TLS zur Bridge, Schlüssel-Pinning</td></tr><tr><td>Node.js</td><td>Optional: Tests der Ablauf-Logik im Browser-Code (<code>fe_*_test.js</code>)</td></tr><tr><td>Docker</td><td>Optional: Tests mit dem Tcl einer echten Firmware</td></tr></tbody></table></div>
+<h2 id="lokal-starten">Lokal starten<a class="anchor" href="#lokal-starten" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<pre><code class="lang-sh">python3 test/dev_server.py --with-mock
+# dann http://127.0.0.1:18888/index.html?sid=@test123456@ öffnen</code></pre>
+<p>Der Entwicklungsserver liefert <code>addon/www</code> aus wie die CCU, führt die CGI-Skripte aus und startet eine simulierte Bridge (<code>test/mock_bridge.py</code>, API v1, API v2 über HTTPS mit Event-Stream) und <code>hued</code>. ReGaHss und CUxD werden über <code>test/stubs.tcl</code> simuliert. So lässt sich die Addon-Seite ohne CCU und ohne Bridge bedienen.</p>
+<h2 id="tests">Tests<a class="anchor" href="#tests" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<pre><code class="lang-sh">TCLSH=$(command -v tclsh8.6) python3 -W ignore test/test_addon.py</code></pre>
+<p><code>test/test_addon.py</code> startet <code>hued</code> gegen die simulierte Bridge und prüft Befehle, Übersetzung nach API v2, Zustandsabgleich, CUxD, Systemvariablen, Abläufe, Oberfläche, Protokolle, Update und die Dokumentation. Einzelne Tests: <code>python3 test/test_addon.py AddonTest.test_70_ccu_health</code>.</p>
+<h3 id="stubs-fuer-regahss">Stubs für ReGaHss<a class="anchor" href="#stubs-fuer-regahss" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<p>ReGa-Skripte des Addons beginnen mit einer Markierung wie <code>!hue:ccu:health</code>. <code>rega_script</code> in <code>test/stubs.tcl</code> erkennt sie und liefert vorbereitete Antworten, etwa aus <code>ccu_health.txt</code> im Testverzeichnis. Ein neues Skript bekommt eine eigene Markierung und einen Zweig im Stub.</p>
+<h3 id="mit-dem-tcl-der-echten-firmware">Mit dem Tcl der echten Firmware<a class="anchor" href="#mit-dem-tcl-der-echten-firmware" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<div class="table"><table><thead><tr><th>Skript</th><th>Prüft mit</th></tr></thead><tbody><tr><td><code>test/run_in_ccu3.sh &lt;occu-checkout&gt;</code></td><td>Tcl 8.2 aus der CCU3-Firmware (<a href="https://github.com/eq-3/occu" rel="noopener" target="_blank">eq-3/occu</a>), emuliertes ARMv7 in Docker</td></tr><tr><td><code>test/run_in_openccu.sh &lt;image&gt;</code></td><td>Dem Tcl eines OpenCCU-Images aus den OpenCCU-Releases</td></tr></tbody></table></div>
+<p>Vor einem Release mit Änderungen am Tcl-Code sollte mindestens <code>run_in_ccu3.sh</code> laufen.</p>
+<h2 id="tcl-8-2">Tcl 8.2<a class="anchor" href="#tcl-8-2" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Die CCU3 mit Original-Firmware hat Tcl 8.2. Alles muss dort laufen, ohne Zusatzpakete. <code>test_00</code> prüft den Code und schlägt bei diesen Konstrukten fehl:</p>
+<div class="table"><table><thead><tr><th>Nicht erlaubt</th><th>Stattdessen</th></tr></thead><tbody><tr><td><code>dict</code>, <code>lassign</code>, <code>lmap</code>, <code>apply</code>, <code>try</code>, <code>{*}</code></td><td>Arrays, <code>foreach {a b} $l break</code>, Schleifen, <code>catch</code>, <code>eval</code></td></tr><tr><td><code>eq</code>, <code>ne</code>, <code>in</code>, <code>ni</code></td><td><code>string equal</code>, <code>lsearch -exact</code></td></tr><tr><td><code>max()</code>, <code>min()</code></td><td><code>if</code>-Vergleich</td></tr><tr><td><code>end-1</code> als Index</td><td><code>[expr {[llength $l] - 2}]</code></td></tr><tr><td><code>lsort -unique</code>, <code>array unset</code>, <code>unset -nocomplain</code></td><td>Von Hand, <code>catch {unset …}</code></td></tr><tr><td><code>regexp -start/-all/-inline</code>, <code>regsub</code> ohne Variable</td><td>Zielvariable angeben</td></tr><tr><td><code>lindex $l 0 1</code></td><td>Verschachteltes <code>lindex</code></td></tr><tr><td><code>string match -nocase</code></td><td><code>string tolower</code> vorher</td></tr><tr><td><code>return -options</code>, <code>namespace upvar</code>, <code>exec -ignorestderr</code>, <code>2&gt;@1</code></td><td>Ältere Formen</td></tr><tr><td><code>package require json</code> (tcllib)</td><td><code>lib/json.tcl</code></td></tr><tr><td>Nicht-ASCII-Zeichen außerhalb von Kommentaren</td><td><code>\uXXXX</code></td></tr></tbody></table></div>
+<p>Eine Falle findet der Test nicht: Zahlen mit führender Null gelten in <code>expr</code> als oktal. Eingaben wie <code>0100</code> vorher mit <code>string trimleft $n 0</code> bereinigen.</p>
+<h2 id="dokumentation">Dokumentation<a class="anchor" href="#dokumentation" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Diese Seiten entstehen aus Markdown in <code>docs/site/</code>:</p>
+<pre><code class="lang-sh">python3 tools/make_docs.py           # baut addon/www/docs/
+python3 tools/make_docs.py --check   # schlägt fehl, wenn addon/www/docs veraltet ist</code></pre>
+<ul><li>Jede Datei beginnt mit Front Matter: <code>title</code>, <code>slug</code> (Dateiname der Seite), <code>section</code> (<code>Handbuch</code> oder <code>Technik</code>), <code>description</code>. Die Reihenfolge folgt dem Dateinamen.</li><li><code>include: SECURITY.md</code> hängt ein Dokument aus dem Repository an, damit es nur einmal existiert. So entstehen <a href="sicherheit.html">Sicherheit</a> und <a href="ablaeufe.html">Abläufe: Datenmodell</a>.</li><li>Unterstützt: Überschriften, Absätze, Listen, Tabellen, Codeblöcke, Hinweise (<code>&gt; [!note]</code>, <code>&gt; [!warn]</code>, <code>&gt; [!tip]</code>), HTML-Blöcke für Diagramme, Links auf <code>seite.md#anker</code>.</li><li>Jeder interne Link muss auf eine vorhandene Seite und Überschrift zeigen, sonst bricht der Build ab.</li><li>Die erzeugten Dateien werden mit eingecheckt. Sie gehen mit dem Addon auf die CCU (<code>/addons/hue/docs/</code>, ohne Internet lesbar) und werden nach jedem Push auf <code>master</code> auf GitHub Pages veröffentlicht (<code>.github/workflows/docs.yml</code>).</li><li>Ein Test (<code>test_80_docs_up_to_date</code>) führt <code>--check</code> aus. Wer <code>docs/site/</code>, <code>SECURITY.md</code> oder <code>docs/FLOW_BUILDER.md</code> ändert, baut die Dokumentation neu.</li></ul>
+<h2 id="paket-bauen">Paket bauen<a class="anchor" href="#paket-bauen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<pre><code class="lang-sh">./pack_addon.sh          # dist/hm-hue.tar.gz, .sha256, VERSION, hm-hue.cdx.json
+./pack_addon.sh --deb    # zusätzlich das debmatic-Paket (braucht dpkg-buildpackage)</code></pre>
+<p>Das Archiv hat festen Besitzer und sortierte Einträge, ist aber nicht bitgleich reproduzierbar. <code>tools/make_sbom.py</code> erzeugt die CycloneDX-SBOM, die auch die Addon-Seite ausliefert.</p>
+<h2 id="release">Release<a class="anchor" href="#release" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<figure class="diagram">
+<div class="flow">
+<div class="box"><b>Tag <code>vX.Y.Z</code></b>gleich der Datei <code>VERSION</code></div>
+<div class="arrow"></div>
+<div class="box"><b>Tests</b>Tcl 8.6 gegen die simulierte Bridge</div>
+<div class="arrow"></div>
+<div class="box"><b>Paket</b><code>pack_addon.sh</code></div>
+<div class="arrow"></div>
+<div class="box"><b>Provenance</b>signiert über Sigstore</div>
+<div class="arrow"></div>
+<div class="box hl"><b>GitHub Release</b>Paket, Prüfsumme, VERSION, SBOM, Notizen aus dem CHANGELOG</div>
+</div>
+</figure>
+<ol><li><code>VERSION</code> erhöhen, Abschnitt <code>## X.Y.Z</code> in <code>CHANGELOG.md</code> schreiben, Dokumentation neu bauen.</li><li>Pull Request. GitHub Actions führt die Tests aus (<code>.github/workflows/release.yml</code>).</li><li>Nach dem Merge auf <code>master</code> einen Tag <code>vX.Y.Z</code> setzen und pushen. Nur dann entsteht ein Release, und nur, wenn der Tag zu <code>VERSION</code> passt.</li><li>Das Ein-Klick-Update findet das neue Release sofort.</li></ol>
+<p>Jobs laufen nur mit Leserechten, Schreib- und Signierrechte hat allein der Release-Job. Fremde Actions sind per Commit-SHA gepinnt, Dependabot schlägt Updates vor.</p>
+<h2 id="beitragen">Beitragen<a class="anchor" href="#beitragen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<ul><li>Änderungen als Pull Request gegen <code>master</code>, mit Test, wenn sich Verhalten ändert.</li><li>Texte der Addon-Seite gibt es auf Deutsch und Englisch (<code>I18N</code> in <code>index.html</code>). Neue Texte in beiden Sprachen.</li><li>Sicherheitsrelevantes nicht als Issue, sondern wie unter <a href="sicherheit.html#schwachstellen-melden">Sicherheit</a> beschrieben.</li></ul>
+<nav class="pager" aria-label="Weiter"><a class="prev" href="ablaeufe.html"><span>Zurück</span>Abläufe: Datenmodell</a><a class="next" href="sicherheit.html"><span>Weiter</span>Sicherheit</a></nav>
+<footer class="foot">
+	<p>Hue für HomeMatic 4.2.0 · GPL-3.0 · <a href="https://github.com/amroeser/homematic-addon-hue" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/docs/site/13-entwicklung.md" rel="noopener" target="_blank">Diese Seite bearbeiten</a></p>
+	<p class="muted">Philips Hue ist eine Marke von Signify. Dieses Projekt steht in keiner Verbindung zu Signify oder eQ-3.</p>
+</footer>
+</main>
+<aside class="toc" aria-label="Auf dieser Seite"><p class="toc-head">Auf dieser Seite</p><ul><li><a href="#voraussetzungen">Voraussetzungen</a></li><li><a href="#lokal-starten">Lokal starten</a></li><li><a href="#tests">Tests</a></li><li><a href="#tcl-8-2">Tcl 8.2</a></li><li><a href="#dokumentation">Dokumentation</a></li><li><a href="#paket-bauen">Paket bauen</a></li><li><a href="#release">Release</a></li><li><a href="#beitragen">Beitragen</a></li></ul></aside>
+</div>
+<script src="search-index.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>

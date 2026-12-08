@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fehlersuche · Hue für HomeMatic</title>
+<meta name="description" content="Diagnose lesen, Befehle testen, Protokolle und Lösungen für typische Probleme.">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.js = "1";</script>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+	<button class="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">☰</button>
+	<a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>Hue für HomeMatic <span class="muted">Dokumentation</span></a>
+	<div class="search">
+		<input id="search" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" autocomplete="off">
+		<div id="results" class="results" role="listbox" hidden></div>
+	</div>
+	<span class="version">Version 4.2.0</span>
+</header>
+<div class="layout">
+<nav id="nav" class="nav" aria-label="Seiten">
+<p class="nav-head">Handbuch</p><ul>
+<li><a href="index.html">Übersicht</a></li>
+<li><a href="installation.html">Installieren und einrichten</a></li>
+<li><a href="bedienung.html">Die Addon-Seite</a></li>
+<li><a href="homematic.html">In HomeMatic nutzen</a></li>
+<li><a href="befehle.html">Befehlsreferenz</a></li>
+<li><a href="einstellungen.html">Einstellungen</a></li>
+<li><a href="fehlersuche.html" aria-current="page">Fehlersuche</a></li>
+</ul>
+<p class="nav-head">Technik</p><ul>
+<li><a href="architektur.html">Architektur</a></li>
+<li><a href="schnittstellen.html">Schnittstellen</a></li>
+<li><a href="ablaeufe.html">Abläufe: Datenmodell</a></li>
+<li><a href="entwicklung.html">Entwicklung und Release</a></li>
+<li><a href="sicherheit.html">Sicherheit</a></li>
+</ul>
+</nav>
+<main id="inhalt" class="content">
+<p class="crumb">Handbuch</p>
+<h1>Fehlersuche</h1>
+<p>Fast jedes Problem lässt sich auf der Seite <em>Diagnose</em> eingrenzen. Geh sie von oben nach unten durch: Die Prüfungen folgen dem Weg eines Befehls.</p>
+<h2 id="die-diagnose-lesen">Die Diagnose lesen<a class="anchor" href="#die-diagnose-lesen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Prüfung</th><th>Grün bedeutet</th><th>Wenn nicht</th></tr></thead><tbody><tr><td><strong>Hue-Dienst</strong></td><td>Der Dienst <code>hued</code> läuft, mit Prozessnummer (PID).</td><td><em>Läuft nicht</em>: <em>Neu starten</em> klicken. Startet er nicht, das <a href="#protokolle">Fehlerprotokoll</a> ansehen. <em>Status nicht abrufbar</em>: Die Seite hat keine Antwort bekommen, der Dienst kann trotzdem laufen. Seite neu laden.</td></tr><tr><td><strong>Bridge</strong></td><td>Erreichbar über API v2 (oder v1 bei alten Bridges, dann gelb).</td><td>Bridge eingeschaltet? IP-Adresse unter <em>Einstellungen → Bridges</em> noch richtig?</td></tr><tr><td><strong>Echtzeit</strong></td><td>Event-Stream verbunden, mit Zahl der empfangenen Ereignisse.</td><td>Das Addon fragt dann regelmäßig ab, Änderungen aus der Hue-App kommen verzögert an. Dienst neu starten.</td></tr><tr><td><strong>HomeMatic-Geräte</strong></td><td>Je Funk-Schnittstelle (<code>HmIP-RF</code>, <code>BidCos-RF</code>) die letzte Meldung eines Geräts.</td><td>Rot: <a href="#homematic-geraete-melden-sich-nicht">HomeMatic-Geräte melden sich nicht</a>.</td></tr><tr><td><strong>CCU-Programme</strong></td><td>Nur zur Information: welches Programm zuletzt lief und wann.</td><td>Lief seit Stunden keins, obwohl Taster gedrückt wurden, liegt das Problem vor dem Addon.</td></tr><tr><td><strong>Addon-Version</strong></td><td>Aktuell.</td><td>Gelb mit <em>Jetzt aktualisieren</em>: Eine neue Version ist da. <em>Prüfung nicht möglich</em>: Die CCU erreicht GitHub nicht, das Addon funktioniert trotzdem.</td></tr></tbody></table></div>
+<p>Ein rotes Ausrufezeichen an <em>Diagnose</em> in der Navigation erscheint, wenn der Dienst nicht läuft, eine Bridge nicht erreichbar ist oder sich die HomeMatic-Geräte nicht mehr melden.</p>
+<p>Darunter steht je Bridge <em>Bridge und Hue-Konto</em> mit Internet, Hue-Konto, Fernzugriff, Uhrzeit, Updates und Apps mit Zugriff, siehe <a href="bedienung.html#bridge-und-hue-konto">Die Addon-Seite</a>.</p>
+<h2 id="befehl-ausprobieren">Befehl ausprobieren<a class="anchor" href="#befehl-ausprobieren" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Das Feld führt <code>hue.tcl</code> genau so aus, wie es ein CUxD-Gerät tut, und zeigt die Antwort:</p>
+<ul><li><code>{"ok":true,"api":"v2",…}</code>: Der Befehl ist bei der Bridge angekommen. Im Feld <code>body</code> steht, was gesendet wurde.</li><li><code>Exit 1</code> mit <code>ERROR: …</code>: Der Grund steht dabei, zum Beispiel <code>Light 1 not found on bridge …</code>, wenn es die Lampen-Nummer nicht gibt.</li></ul>
+<p>Die Beispiele unter dem Feld nutzen eine Lampe und einen Raum, die es auf deiner Bridge wirklich gibt. Ein Klick übernimmt sie ins Feld. <em>Ausführen</em> schaltet wirklich, <code>alert:select</code> lässt die Lampe nur kurz pulsieren.</p>
+<div class="callout tip"><span class="callout-label">Tipp</span><p>Den Befehl eines Geräts findest du in den Details der Lampe oder des Raums unter <em>Technische Angaben</em> oder in CUxD in der Geräte-Konfiguration (<code>CMD_EXEC</code> bzw. <code>CMD_LONG</code>). Läuft er hier, aber nicht aus dem Programm, liegt das Problem zwischen Programm und CUxD.</p></div>
+<h2 id="typische-probleme">Typische Probleme<a class="anchor" href="#typische-probleme" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<h3 id="programme-schalten-hue-nicht">Programme schalten Hue nicht<a class="anchor" href="#programme-schalten-hue-nicht" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<p>Arbeite die Kette von vorn nach hinten ab:</p>
+<ol><li><strong>Läuft das Programm überhaupt?</strong> Diagnose → <em>CCU-Programme</em> oder in der WebUI unter <em>Programme</em> die Spalte „Letzte Ausführung“. Läuft es nicht, liegt es am Auslöser. Bei roter Prüfung <em>HomeMatic-Geräte</em> siehe <a href="#homematic-geraete-melden-sich-nicht">unten</a>.</li><li><strong>Schaltet das Programm das richtige CUxD-Gerät?</strong> In der WebUI das Programm öffnen, oder auf der Seite <em>Abläufe</em> nachsehen.</li><li><strong>Funktioniert der Befehl des Geräts?</strong> Unter <em>Befehl ausprobieren</em> ausführen.</li><li><strong>Steht etwas im Fehlerprotokoll?</strong> Diagnose → Protokoll → <em>Fehler und Warnungen</em>.</li></ol>
+<h3 id="homematic-geraete-melden-sich-nicht">HomeMatic-Geräte melden sich nicht<a class="anchor" href="#homematic-geraete-melden-sich-nicht" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<p>Die Prüfung <em>HomeMatic-Geräte</em> ist rot und sagt „Seit … keine Meldung“. Dann empfängt die CCU von ihren Tastern und Sensoren nichts mehr. Programme, die von ihnen ausgelöst werden, starten gar nicht, also auch keine Hue-Programme. <strong>Das Addon selbst ist in Ordnung.</strong> Ein Befehl unter <em>Befehl ausprobieren</em> funktioniert weiterhin.</p>
+<p>Beobachtet wurde das nach einem Firmware-Update der CCU: Das Funkmodul oder der Dienst für Homematic IP startete nicht sauber.</p>
+<ol><li>CCU neu starten (<em>Einstellungen → Systemsteuerung → Zentralen-Wartung</em>). Das reicht meistens.</li><li>Danach einen Taster drücken und prüfen, ob das Programm läuft und die Prüfung grün wird.</li><li>Bleibt es rot: In der CCU nachsehen, ob das Funkmodul erkannt wird (je nach Firmware unter <em>Einstellungen → Systemsteuerung</em>), und in den Versionshinweisen des Updates nach Änderungen für dein Funkmodul suchen.</li></ol>
+<p>Wie empfindlich die Prüfung ist, stellst du unter <a href="einstellungen.html#erweitert">Einstellungen → Erweitert</a> mit <em>Warnung, wenn Geräte schweigen</em> ein (Vorgabe 60 Minuten, 0 = aus). Hast du nur wenige Geräte, die sich selten von selbst melden, setz den Wert höher.</p>
+<div class="callout tip"><span class="callout-label">Tipp</span><p>Damit du es auch ohne offene Addon-Seite merkst, leg eine Systemvariable <code>Hue_CCU_radio_ok</code> vom Typ Logikwert an. Das Addon setzt sie alle 5 Minuten. Ein Programm „Wenn <code>Hue_CCU_radio_ok</code> ist falsch, dann Push-Nachricht“ meldet den Ausfall. Die Nachricht muss allerdings über einen Weg gehen, der nicht vom Funk abhängt, etwa ein Push-Dienst oder E-Mail.</p></div>
+<h3 id="weitere-probleme">Weitere Probleme<a class="anchor" href="#weitere-probleme" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<div class="table"><table><thead><tr><th>Problem</th><th>Lösung</th></tr></thead><tbody><tr><td>Bridge zeigt <em>API v1</em></td><td>Firmware der Bridge in der Hue-App aktualisieren. Die runde Bridge v1 kann nur API v1.</td></tr><tr><td>„TLS public key … changed“</td><td>Bridge ersetzt oder zurückgesetzt: <em>Einstellungen → Schlüssel neu einlesen</em>. Nur, wenn du den Grund kennst.</td></tr><tr><td>„rejected the application key“</td><td>Der App-Key wurde in der Hue-App oder im Hue-Konto entfernt. Bridge unter <em>Einstellungen</em> entfernen und neu verbinden. CUxD-Geräte bleiben erhalten.</td></tr><tr><td><code>Light … not found on bridge</code></td><td>Die Lampen-Nummer gibt es nicht (mehr), etwa nach dem Neu-Anlernen. Neue ID in den Details der Lampe ablesen oder besser den Raum schalten.</td></tr><tr><td>Zustand in HomeMatic veraltet</td><td>Diagnose → <em>Echtzeit</em> prüfen. Ist der Event-Stream getrennt, Dienst neu starten.</td></tr><tr><td>Neue Geräte erscheinen nicht in Programmen</td><td>Im Posteingang der CCU mit <em>Fertig</em> bestätigen.</td></tr><tr><td>Szene wird nicht gefunden</td><td>Mit der Szenen-ID statt dem Namen aufrufen, oder eine <a href="homematic.html#szenen-tasten">Szenen-Taste</a> bzw. die Szenen-Liste nutzen.</td></tr><tr><td>Shelly zeigt falschen Zustand</td><td><em>Shelly-Zustand abgleichen</em> einschalten. Der Shelly muss per HTTP ohne Passwort erreichbar sein.</td></tr><tr><td>Abläufe lassen sich nicht ändern</td><td>Programme mit Skripten oder gemischtem „und“/„oder“ zeigt der Editor nur an. In der WebUI ändern.</td></tr><tr><td>Update schlägt fehl</td><td>Prüfsumme passt nicht oder kein Internet. Das Protokoll steht in <code>/tmp/hue-update.log</code>. Von Hand über <em>Zusatzsoftware</em> installieren.</td></tr></tbody></table></div>
+<h2 id="protokolle">Protokolle<a class="anchor" href="#protokolle" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<div class="table"><table><thead><tr><th>Protokoll</th><th>Inhalt</th><th>Wo</th></tr></thead><tbody><tr><td><strong>Protokoll</strong></td><td>Alles ab der eingestellten Stufe (<em>Einstellungen → Erweitert → Protokoll</em>). Höchstens 1 MB, ältere Einträge fallen heraus. <strong>Geht beim Neustart der CCU verloren.</strong></td><td>Diagnose → <em>Anzeigen</em> (letzte 500 Zeilen) bzw. <em>Alles anzeigen</em>, Datei <code>/tmp/hue-addon-log.txt</code></td></tr><tr><td><strong>Fehler und Warnungen</strong></td><td>Nur Fehler und Warnungen, <strong>unabhängig von der Protokollstufe</strong>. Übersteht Neustarts, höchstens 100 kB. Dieselbe Meldung wird höchstens alle 10 Minuten geschrieben.</td><td>Diagnose → <em>Fehler und Warnungen</em>, Datei <code>/usr/local/etc/config/hue-errors.log</code></td></tr><tr><td>Installation, Update</td><td>Ausgabe der letzten Installation bzw. des letzten Ein-Klick-Updates</td><td><code>/tmp/hue-install.log</code>, <code>/tmp/hue-update.log</code></td></tr></tbody></table></div>
+<p><em>Leeren</em> leert Protokoll und Fehlerprotokoll.</p>
+<h3 id="eine-zeile-lesen">Eine Zeile lesen<a class="anchor" href="#eine-zeile-lesen" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<pre><code>[2] [2026-12-08 09:29:22] [2107] No HomeMatic device reported for more than 60 minutes: HmIP-RF (240 min). …
+ │    │                     │     └ Meldung
+ │    │                     └ Prozess: der Dienst (gleichbleibend) oder ein kurzer Aufruf von hue.tcl
+ │    └ Zeit
+ └ Stufe: 1 Fehler, 2 Warnung, 3 Info, 4 Debug</code></pre>
+<h2 id="debug-daten">Debug-Daten<a class="anchor" href="#debug-daten" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p><em>Diagnose → Debug-Daten herunterladen</em> erzeugt eine Textdatei mit Speicher und Prozessen der CCU, Systemprotokoll, Version, Konfiguration, beiden Addon-Protokollen und dem Zustand des Dienstes. Häng sie an ein <a href="https://github.com/amroeser/homematic-addon-hue/issues" rel="noopener" target="_blank">Issue</a> an.</p>
+<div class="callout warn"><span class="callout-label">Achtung</span><p>Die Debug-Daten enthalten deine App-Keys. Entferne die Werte von <code>username</code> und <code>clientkey</code>, bevor du sie weitergibst.</p></div>
+<nav class="pager" aria-label="Weiter"><a class="prev" href="einstellungen.html"><span>Zurück</span>Einstellungen</a><a class="next" href="architektur.html"><span>Weiter</span>Architektur</a></nav>
+<footer class="foot">
+	<p>Hue für HomeMatic 4.2.0 · GPL-3.0 · <a href="https://github.com/amroeser/homematic-addon-hue" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/docs/site/06-fehlersuche.md" rel="noopener" target="_blank">Diese Seite bearbeiten</a></p>
+	<p class="muted">Philips Hue ist eine Marke von Signify. Dieses Projekt steht in keiner Verbindung zu Signify oder eQ-3.</p>
+</footer>
+</main>
+<aside class="toc" aria-label="Auf dieser Seite"><p class="toc-head">Auf dieser Seite</p><ul><li><a href="#die-diagnose-lesen">Die Diagnose lesen</a></li><li><a href="#befehl-ausprobieren">Befehl ausprobieren</a></li><li><a href="#typische-probleme">Typische Probleme</a></li><li><a href="#protokolle">Protokolle</a></li><li><a href="#debug-daten">Debug-Daten</a></li></ul></aside>
+</div>
+<script src="search-index.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>

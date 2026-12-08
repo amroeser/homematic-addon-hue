@@ -11,7 +11,7 @@
 [![Lizenz](https://img.shields.io/badge/Lizenz-GPLv3-2b8a57)](LICENSE)
 ![Zentralen](https://img.shields.io/badge/CCU3%20·%20OpenCCU%20·%20RaspberryMatic-unterst%C3%BCtzt-5a606b)
 
-[**Herunterladen**](https://github.com/amroeser/homematic-addon-hue/releases/latest) &nbsp;·&nbsp; [Schnellstart](#schnellstart) &nbsp;·&nbsp; [Dokumentation](#dokumentation) &nbsp;·&nbsp; [Architektur](docs/ARCHITECTURE.md) &nbsp;·&nbsp; [Sicherheit](SECURITY.md) &nbsp;·&nbsp; [Verhaltenskodex](CODE_OF_CONDUCT.md) &nbsp;·&nbsp; [Änderungen](CHANGELOG.md)
+[**Herunterladen**](https://github.com/amroeser/homematic-addon-hue/releases/latest) &nbsp;·&nbsp; [Schnellstart](#schnellstart) &nbsp;·&nbsp; [**Dokumentation**](https://amroeser.github.io/homematic-addon-hue/docs/) &nbsp;·&nbsp; [Architektur](docs/ARCHITECTURE.md) &nbsp;·&nbsp; [Sicherheit](SECURITY.md) &nbsp;·&nbsp; [Verhaltenskodex](CODE_OF_CONDUCT.md) &nbsp;·&nbsp; [Änderungen](CHANGELOG.md)
 
 <br>
 
@@ -246,6 +246,8 @@ Voraussetzung: [CUxD](https://homematic-forum.de/forum/viewforum.php?f=37).
 <br>
 
 ## Dokumentation
+
+Die vollständige Dokumentation steht unter **[amroeser.github.io/homematic-addon-hue/docs/](https://amroeser.github.io/homematic-addon-hue/docs/)**: Handbuch (Einrichtung, Bedienung, HomeMatic, Befehle, Einstellungen, Fehlersuche) und Technik (Architektur, Schnittstellen, Entwicklung, Sicherheit), mit Suche. Dieselben Seiten liefert das Addon auf der CCU aus, ohne Internet: *Dokumentation* in der Navigation der Addon-Seite oder `http://<ccu>/addons/hue/docs/`. Die Abschnitte hier sind eine Kurzfassung.
 
 <details>
 <summary><b>Lampen in Programmen und Skripten</b></summary>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In HomeMatic nutzen · Hue für HomeMatic</title>
+<meta name="description" content="CUxD-Geräte, Szenen in Programmen, Szenen-Tasten, Systemvariablen, Skripte und Shelly-Abgleich.">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.js = "1";</script>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+	<button class="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">☰</button>
+	<a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>Hue für HomeMatic <span class="muted">Dokumentation</span></a>
+	<div class="search">
+		<input id="search" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" autocomplete="off">
+		<div id="results" class="results" role="listbox" hidden></div>
+	</div>
+	<span class="version">Version 4.2.0</span>
+</header>
+<div class="layout">
+<nav id="nav" class="nav" aria-label="Seiten">
+<p class="nav-head">Handbuch</p><ul>
+<li><a href="index.html">Übersicht</a></li>
+<li><a href="installation.html">Installieren und einrichten</a></li>
+<li><a href="bedienung.html">Die Addon-Seite</a></li>
+<li><a href="homematic.html" aria-current="page">In HomeMatic nutzen</a></li>
+<li><a href="befehle.html">Befehlsreferenz</a></li>
+<li><a href="einstellungen.html">Einstellungen</a></li>
+<li><a href="fehlersuche.html">Fehlersuche</a></li>
+</ul>
+<p class="nav-head">Technik</p><ul>
+<li><a href="architektur.html">Architektur</a></li>
+<li><a href="schnittstellen.html">Schnittstellen</a></li>
+<li><a href="ablaeufe.html">Abläufe: Datenmodell</a></li>
+<li><a href="entwicklung.html">Entwicklung und Release</a></li>
+<li><a href="sicherheit.html">Sicherheit</a></li>
+</ul>
+</nav>
+<main id="inhalt" class="content">
+<p class="crumb">Handbuch</p>
+<h1>In HomeMatic nutzen</h1>
+<p>Für die CCU sind Hue-Räume und -Lampen normale Geräte. In WebUI-Programmen wählst du sie aus wie jeden anderen Aktor.</p>
+<h2 id="cuxd-geraete">CUxD-Geräte<a class="anchor" href="#cuxd-geraete" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Das Addon legt drei Arten von CUxD-Geräten an:</p>
+<div class="table"><table><thead><tr><th>Gerät</th><th>Kann</th><th>Gut für</th></tr></thead><tbody><tr><td><strong>Farbe und Helligkeit</strong> (<code>VIR-LG-RGBW-DIM</code>)</td><td>Schalten, Dimmen, Farbe, Weißton</td><td>Lampen und Räume, empfohlen</td></tr><tr><td><strong>Getrennte Kanäle</strong> (Multi-DIM)</td><td>Kanal 2 Helligkeit, 3 Weißton, 4 Farbton, 5 Sättigung. Kanal 1 liest den Status neu.</td><td>Programme, die einzelne Werte setzen</td></tr><tr><td><strong>Nur schalten</strong> (<code>VIR-LG-ONOFF</code>)</td><td>An und aus</td><td>Steckdosen, einfache Lampen</td></tr></tbody></table></div>
+<p>Jedes Gerät speichert in seinem CUxD-Befehl, welche Bridge und welches Objekt es steuert, zum Beispiel <code>hue.tcl 0017881234abcd group 1</code>. Ändert sich der Zustand in der Hue-App, schreibt das Addon ihn zurück ins Gerät, ohne erneut zu schalten.</p>
+<h3 id="raeume-statt-einzelner-lampen">Räume statt einzelner Lampen<a class="anchor" href="#raeume-statt-einzelner-lampen" aria-label="Link zu diesem Abschnitt">#</a></h3>
+<p>Ein Gerät je Raum und je Zone ist fast immer die bessere Wahl:</p>
+<ul><li>Ein Raumbefehl schaltet alle Lampen <strong>gleichzeitig mit einem einzigen Funkbefehl</strong> der Bridge. Einzelbefehle an fünf Lampen kommen nacheinander an und belasten das Zigbee-Netz.</li><li>Programme bleiben kurz und gültig, auch wenn du in der Hue-App Lampen tauschst oder hinzufügst.</li><li>Einzelne Lampen fügst du nur hinzu, wo du sie wirklich einzeln brauchst (Details der Lampe → <em>Zu HomeMatic hinzufügen</em>).</li></ul>
+<div class="callout tip"><span class="callout-label">Tipp</span><p>Was nur Licht betrifft, etwa Hue-Schalter und Hue-Bewegungsmelder, regelt die Bridge selbst am schnellsten. Das funktioniert auch, wenn die CCU gerade neu startet. HomeMatic übernimmt die Logik über Systemgrenzen hinweg: Fenster auf, Licht aus.</p></div>
+<h2 id="szenen-in-programmen">Szenen in Programmen<a class="anchor" href="#szenen-in-programmen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Schalte <em>Szenen als Systemvariablen</em> ein (unter <a href="einstellungen.html#verbindung">Einstellungen</a>, in den Raum-Details oder in der Kurzanleitung). Jeder Raum und jede Zone bekommt dann eine Systemvariable <strong>„Hue Szene &lt;Raum&gt;“</strong> als Werteliste:</p>
+<ul><li>Der Eintrag <strong>„Aus“</strong> schaltet den Raum aus, jeder andere Eintrag ruft die gleichnamige Szene auf.</li><li>Wählst du in der Hue-App eine Szene, steht sie auch hier. Programme können also darauf reagieren.</li><li>Neue Szenen hängt das Addon hinten an, gelöschte markiert es als „(entfernt)“. Die Positionen in deinen Programmen verschieben sich dadurch nie.</li><li>Namen stehen in ASCII (<code>Kueche</code> statt <code>Küche</code>), weil die CCU intern ISO-8859-1 nutzt.</li></ul>
+<p>Beispiel in einem WebUI-Programm:</p>
+<div class="table"><table><thead><tr><th>Teil</th><th>Einstellung</th></tr></thead><tbody><tr><td><strong>Wenn</strong></td><td>Zeit 7:00, täglich</td></tr><tr><td><strong>Dann</strong></td><td>Systemvariable „Hue Szene Schlafzimmer“ auf „Guten Morgen“</td></tr></tbody></table></div>
+<p>Benötigt API v2.</p>
+<h2 id="szenen-tasten">Szenen-Tasten<a class="anchor" href="#szenen-tasten" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Für Fernbedienungen und Wandtaster legst du in den Details eines Raums je Szene eine CUxD-Taste an (<em>Als Taste anlegen</em>):</p>
+<ul><li><strong>lang drücken</strong> ruft die Szene auf, <strong>kurz drücken</strong> schaltet den Raum aus</li><li>Die Taste speichert die <strong>Szenen-ID</strong>. Umbenennen in der Hue-App und Umlaute stören deshalb nicht.</li><li>Die Taste steht nur auf „an“, <strong>solange ihre Szene aktiv ist</strong>. Programme, die mit „Umschalten“ zwischen zwei Szenen eines Raums wechseln, schalten so nicht versehentlich aus.</li></ul>
+<p>Das Verhalten lässt sich unter <a href="einstellungen.html#verbindung">Einstellungen</a> mit <em>Szenen-Tasten zeigen ihre Szene</em> abschalten. Dann zeigt die Taste wie das Raumgerät den Zustand des Raums.</p>
+<h2 id="systemvariablen">Systemvariablen<a class="anchor" href="#systemvariablen" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Existiert eine Systemvariable mit passendem Namen, schreibt das Addon den Wert hinein. Fehlende Variablen für Sensoren legt die Seite <em>Sensoren</em> mit einem Klick an.</p>
+<div class="table"><table><thead><tr><th>Systemvariable</th><th>Typ</th><th>Inhalt</th></tr></thead><tbody><tr><td><code>Hue_reachable_&lt;CUxD-Gerät&gt;</code></td><td>Logikwert</td><td>Lampe oder Raum erreichbar</td></tr><tr><td><code>Hue_motion_&lt;bridge&gt;_&lt;id&gt;</code></td><td>Logikwert</td><td>Bewegung</td></tr><tr><td><code>Hue_motionarea_&lt;bridge&gt;_&lt;id&gt;</code></td><td>Logikwert</td><td>Bewegung in einem MotionAware-Bereich (Bridge Pro)</td></tr><tr><td><code>Hue_securityarea_&lt;bridge&gt;_&lt;id&gt;</code></td><td>Logikwert</td><td>Bewegung im selben Bereich für Hue Secure</td></tr><tr><td><code>Hue_lux_&lt;bridge&gt;_&lt;id&gt;</code></td><td>Zahl</td><td>Helligkeit in Lux</td></tr><tr><td><code>Hue_temp_&lt;bridge&gt;_&lt;id&gt;</code></td><td>Zahl</td><td>Temperatur in °C</td></tr><tr><td><code>Hue_button_&lt;bridge&gt;_&lt;id&gt;</code></td><td>Zeichenkette</td><td>Letztes Tastenereignis, z. B. <code>short_release</code></td></tr><tr><td><code>Hue Szene &lt;Raum&gt;</code></td><td>Werteliste</td><td>Szene des Raums, siehe oben</td></tr><tr><td><code>Hue_CCU_radio_ok</code></td><td>Logikwert</td><td><code>false</code>, solange sich die HomeMatic-Geräte nicht mehr melden. Legst du selbst an, siehe <a href="fehlersuche.html#homematic-geraete-melden-sich-nicht">Fehlersuche</a>.</td></tr></tbody></table></div>
+<p>Tastenereignisse: <code>initial_press</code> (gedrückt), <code>repeat</code> (gehalten), <code>short_release</code> (kurz gedrückt), <code>long_press</code> (lang gedrückt), <code>long_release</code> (losgelassen), <code>double_short_release</code> (doppelt gedrückt).</p>
+<h2 id="skripte-und-effekte">Skripte und Effekte<a class="anchor" href="#skripte-und-effekte" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>Für alles, was über Schalten, Dimmen und Farbe hinausgeht, etwa Effekte, Sonnenaufgang oder Farbverläufe, rufst du <code>hue.tcl</code> über ein CUxD-Exec-Gerät auf (CUxD-Gerätetyp <em>System → Exec</em>):</p>
+<pre><code>! Szene "Entspannen" im Wohnzimmer
+dom.GetObject("CUxD.CUX2801001:1.CMD_EXEC").State("/usr/local/addons/hue/hue.tcl 0017881234abcd group 1 scene:Entspannen");
+
+! Sonnenaufgang über 20 Minuten im Schlafzimmer
+dom.GetObject("CUxD.CUX2801001:1.CMD_EXEC").State("/usr/local/addons/hue/hue.tcl 0017881234abcd light 6 timed_effect:sunrise transitiontime:12000");
+
+! Kerzenflackern, langsam
+dom.GetObject("CUxD.CUX2801001:1.CMD_EXEC").State("/usr/local/addons/hue/hue.tcl 0017881234abcd light 2 effect:candle speed:0.3");</code></pre>
+<p>Bridge-ID, IDs und einen fertigen Befehl zum Kopieren findest du in den Details jeder Lampe unter <em>Technische Angaben</em>. Alle Befehle und Parameter stehen in der <a href="befehle.html">Befehlsreferenz</a>.</p>
+<div class="callout warn"><span class="callout-label">Achtung</span><p>In CUxD-Befehlen trennt ein <code>;</code> die Zeile. Mehrere Farben trennst du deshalb immer mit Komma, zum Beispiel <code>gradient:ff0000,ff8800,0000ff</code>.</p></div>
+<h2 id="shelly-abgleich">Shelly-Abgleich<a class="anchor" href="#shelly-abgleich" aria-label="Link zu diesem Abschnitt">#</a></h2>
+<p>CUxD-Schalter, die einen Shelly per URL schalten (<code>/relay/0?turn=on</code> oder <code>/rpc/Switch.Set</code>), kennen den echten Zustand nicht. Schaltest du am Wandschalter, stünde HomeMatic falsch. Das Addon liest deshalb alle 10 Sekunden das Relais und korrigiert den Schalter per <code>SET_STATE</code>, ohne den Befehl erneut auszuführen. Abschaltbar unter <a href="einstellungen.html#verbindung">Einstellungen</a> mit <em>Shelly-Zustand abgleichen</em>.</p>
+<nav class="pager" aria-label="Weiter"><a class="prev" href="bedienung.html"><span>Zurück</span>Die Addon-Seite</a><a class="next" href="befehle.html"><span>Weiter</span>Befehlsreferenz</a></nav>
+<footer class="foot">
+	<p>Hue für HomeMatic 4.2.0 · GPL-3.0 · <a href="https://github.com/amroeser/homematic-addon-hue" rel="noopener" target="_blank">GitHub</a> · <a href="https://github.com/amroeser/homematic-addon-hue/blob/master/docs/site/03-homematic.md" rel="noopener" target="_blank">Diese Seite bearbeiten</a></p>
+	<p class="muted">Philips Hue ist eine Marke von Signify. Dieses Projekt steht in keiner Verbindung zu Signify oder eQ-3.</p>
+</footer>
+</main>
+<aside class="toc" aria-label="Auf dieser Seite"><p class="toc-head">Auf dieser Seite</p><ul><li><a href="#cuxd-geraete">CUxD-Geräte</a></li><li><a href="#szenen-in-programmen">Szenen in Programmen</a></li><li><a href="#szenen-tasten">Szenen-Tasten</a></li><li><a href="#systemvariablen">Systemvariablen</a></li><li><a href="#skripte-und-effekte">Skripte und Effekte</a></li><li><a href="#shelly-abgleich">Shelly-Abgleich</a></li></ul></aside>
+</div>
+<script src="search-index.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>
